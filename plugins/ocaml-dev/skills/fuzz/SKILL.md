@@ -3,21 +3,21 @@ name: fuzz
 description: "OCaml fuzz testing with Crowbar for protocol implementations. Use when Claude needs to: (1) Write fuzz tests for parsers and encoders, (2) Test roundtrip invariants (parse(encode(x)) = x), (3) Verify boundary conditions and error handling, (4) Test state machines and transitions, (5) Organize fuzz test suites for large codebases, (6) Run long-lived AFL campaigns with Crowbar"
 ---
 
-# OCaml Fuzz Testing with Crowbar
+# OCaml fuzz testing with Crowbar
 
-## Core Philosophy
+## Rules
 
-1. **One fuzz file per module**: `fuzz_foo.ml` tests `lib/foo.ml`. Keeps tests organized and discoverable.
-2. **Roundtrip everything**: If you have `encode` and `decode`, test `decode(encode(x)) = x`.
-3. **Crash-safety first**: Parsers must never crash on arbitrary input, even malformed data.
-4. **Boundary conditions matter**: Test edge cases (0, max values, empty input, overflow).
-5. **State machines need transition coverage**: Test all valid and invalid state transitions.
+1. **One fuzz file per module**: `fuzz_foo.ml` tests `lib/foo.ml`.
+2. **Roundtrip everything**: given `encode` and `decode`, test `decode(encode(x)) = x`.
+3. **Crash safety first**: a parser never crashes, even on malformed input.
+4. **Test the boundaries**, such as 0, maximum values, empty input and overflow.
+5. **Cover every state transition**, valid and invalid.
 
-## Build Configuration
+## Build configuration
 
-### Simple single-file setup (per-package)
+### One file per package
 
-For standalone packages, use one fuzz file per package:
+A standalone package has one fuzz file:
 
 ```
 ocaml-foo/
@@ -53,7 +53,7 @@ ocaml-foo/
   (echo "AFL fuzzer built: %{exe:fuzz_foo.exe}\n")))
 ```
 
-**Seed corpus**: Create `fuzz/input/` with sample inputs:
+**Seed corpus**: put sample inputs in `fuzz/input/`:
 
 ```bash
 mkdir -p fuzz/input
@@ -74,9 +74,9 @@ let () =
   add_test ~name:"foo: parse crash safety" [ bytes ] test_parse_crash_safety
 ```
 
-### Multi-module setup (large codebases)
+### Many modules
 
-For larger projects with many modules:
+A larger project links one executable from many modules:
 
 ```lisp
 (executable
@@ -105,20 +105,18 @@ Each fuzz module ends with:
 let run () = ()
 ```
 
-This ensures the module is linked and its `add_test` calls execute.
+The call links the module, so its `add_test` calls run.
 
 ---
 
-## Style Guidelines
+## Style
 
-When writing fuzz tests, follow these conventions:
-
-1. **Define test functions separately** at the top of the file
-2. **Register all tests at the end** with grouped `add_test` calls
-3. **Use `bytes` directly** instead of custom generators
-4. **Use a `truncate` helper** to limit input size for protocol messages
-5. **Return `()` directly** - no need for `check true` in most cases
-6. **Add `Crypto_rng_unix.use_default ()`** at the top if crypto is used
+1. **Define the test functions first**, at the top of the file.
+2. **Register all tests at the end** with grouped `add_test` calls.
+3. **Use `bytes` directly**, not custom generators.
+4. **Use a `truncate` helper** to bound the size of protocol messages.
+5. **Return `()` directly**. Most tests need no `check true`.
+6. **Add `Crypto_rng_unix.use_default ()`** at the top if crypto is used.
 
 ### Example structure
 
@@ -173,9 +171,9 @@ let () =
 
 ---
 
-## Test Patterns
+## Test patterns
 
-### 1. Crash-safety test (parsers must not crash)
+### 1. Crash safety (parsers must not crash)
 
 ```ocaml
 open Crowbar
@@ -198,13 +196,12 @@ let run () =
   add_test ~name:"foo: decode_exn crash safety" [ bytes ] test_decode_exn
 ```
 
-**Key points**:
-- Use `bytes` generator for arbitrary binary input (produces `string` type)
-- Use `ignore` to discard results without warnings
-- Use `| exception _ -> ()` to catch any exceptions
-- `check true` signals test passed
+- The `bytes` generator gives arbitrary binary input, of type `string`.
+- `ignore` discards a result without a warning.
+- `| exception _ -> ()` catches any exception.
+- `check true` marks the test as passed.
 
-### 2. Roundtrip test (encode/decode pairs)
+### 2. Roundtrip (encode/decode pairs)
 
 ```ocaml
 (** Roundtrip - valid values must round-trip. *)
@@ -223,10 +220,9 @@ let run () =
   add_test ~name:"foo: roundtrip" [ bytes ] test_roundtrip
 ```
 
-**Key points**:
-- If initial decode fails, that's OK (input was invalid)
-- If re-decode fails after encode, that's a bug
-- Compare original and decoded values
+- A failed first decode is fine: the input was invalid.
+- A failed decode after encode is a bug.
+- Compare the original and decoded values.
 
 ### 3. Constrained type roundtrip (smart constructors)
 
@@ -243,7 +239,7 @@ let run () =
   add_test ~name:"apid: roundtrip" [ range 2048 ] test_apid_roundtrip
 ```
 
-### 4. Boundary tests
+### 4. Boundaries
 
 ```ocaml
 (** Max valid value. *)
@@ -263,9 +259,8 @@ let run () =
   add_test ~name:"apid: min_valid" [ const () ] test_min_valid
 ```
 
-**Key points**:
-- Use `[ const () ]` for tests with no random input
-- Never use `[]` as generator list (causes type error)
+- Use `[ const () ]` for a test with no random input.
+- Never pass `[]` as the generator list: it is a type error.
 
 ### 5. Invalid input rejection
 
@@ -354,7 +349,7 @@ let run () =
   add_test ~name:"duration: us_to_ms" [ range 1000000 ] test_us_to_ms
 ```
 
-### 9. Filestore/resource operations
+### 9. Filestore and resource operations
 
 ```ocaml
 (** Test create/exists invariant. *)
@@ -375,7 +370,7 @@ let run () =
 
 ---
 
-## Common Module: fuzz_common.ml
+## Common module: fuzz_common.ml
 
 ```ocaml
 (** Common utilities for fuzz tests. *)
@@ -396,7 +391,7 @@ let run () = ()
 
 ---
 
-## Generators Reference
+## Generators
 
 | Generator | Type | Use for |
 |-----------|------|---------|
@@ -413,7 +408,7 @@ let run () = ()
 
 ---
 
-## File Organization
+## File layout
 
 ```
 fuzz/
@@ -426,11 +421,11 @@ fuzz/
 └── ...
 ```
 
-**Naming convention**: `fuzz_<module>.ml` tests `lib/**/<module>.ml`
+**Naming**: `fuzz_<module>.ml` tests `lib/**/<module>.ml`.
 
 ---
 
-## Running Fuzz Tests
+## Running fuzz tests
 
 ### Without AFL (quick check)
 
@@ -440,7 +435,7 @@ dune exec fuzz/fuzz.exe
 dune build @fuzz
 ```
 
-### With AFL (thorough fuzzing) - Manual
+### With AFL, by hand
 
 ```bash
 dune build fuzz/fuzz.exe
@@ -450,9 +445,9 @@ afl-fuzz -m none -i fuzz/input -o _fuzz -- \
   _build/default/fuzz/fuzz.exe @@
 ```
 
-### With crow (recommended for multiple targets)
+### With crow (for several targets)
 
-Use **crow** to orchestrate long-running AFL campaigns across multiple targets:
+**crow** runs long AFL campaigns across several targets:
 
 ```bash
 # Initialize workspace (creates dune-workspace with afl profile if needed)
@@ -474,13 +469,13 @@ crow status
 crow stop
 ```
 
-crow automatically:
-- Discovers all `*/fuzz/dune` files with crowbar dependencies
-- Allocates CPU cores across targets (main + secondary instances)
-- Creates/updates `dune-workspace` with AFL profile if missing
-- Tracks campaign state and aggregates statistics
+crow:
+- finds every `*/fuzz/dune` file with a crowbar dependency;
+- spreads the CPU cores across targets (main and secondary instances);
+- creates or updates `dune-workspace` with an AFL profile if it is missing;
+- tracks campaign state and aggregates the statistics.
 
-### Check for duplicate test names
+### Find duplicate test names
 
 ```bash
 grep -h 'add_test ~name:"' fuzz/fuzz_*.ml | \
@@ -489,7 +484,7 @@ grep -h 'add_test ~name:"' fuzz/fuzz_*.ml | \
 
 ---
 
-## Coverage Checklist
+## Coverage checklist
 
 For each module with a public API (`.mli` file):
 
@@ -503,19 +498,19 @@ For each module with a public API (`.mli` file):
 
 ---
 
-## Priority Order
+## Priority order
 
-When adding fuzz tests to a codebase:
+Add fuzz tests to a codebase in this order:
 
-1. **Security-critical**: Crypto primitives, authentication, key management
-2. **Protocol parsers**: Wire format decoders, frame parsers
-3. **State machines**: Lifecycle transitions, session state
-4. **Constrained types**: Smart constructors, ID validators
-5. **Utility functions**: Encoding helpers, time conversions
+1. **Security-critical**: crypto primitives, authentication, key management
+2. **Protocol parsers**: wire format decoders, frame parsers
+3. **State machines**: lifecycle transitions, session state
+4. **Constrained types**: smart constructors, ID validators
+5. **Utility functions**: encoding helpers, time conversions
 
 ---
 
-## Common Mistakes
+## Common mistakes
 
 ### Wrong: Empty generator list with function
 
@@ -559,7 +554,7 @@ add_test ~name:"foo: roundtrip" [ bytes ] @@ fun buf ->
   | Ok v -> ...
 ```
 
-### Right: Accept invalid input gracefully
+### Right: Accept invalid input
 
 ```ocaml
 add_test ~name:"foo: roundtrip" [ bytes ] @@ fun buf ->
@@ -570,12 +565,12 @@ add_test ~name:"foo: roundtrip" [ bytes ] @@ fun buf ->
 
 ---
 
-## Expected Outputs
+## What to deliver
 
-When adding fuzz tests, produce:
+When you add fuzz tests, deliver:
 
-1. **New fuzz file**: `fuzz/fuzz_<module>.ml` with comprehensive tests
-2. **Update fuzz.ml**: Add `Fuzz_<module>.run ()` call
-3. **Verify build**: `dune build` succeeds
-4. **No duplicates**: Test names are unique across all fuzz files
-5. **Coverage summary**: List of tests added and what they cover
+1. **A new fuzz file**: `fuzz/fuzz_<module>.ml`, covering the checklist above.
+2. **An updated fuzz.ml**: add the `Fuzz_<module>.run ()` call.
+3. **A passing build**: `dune build` succeeds.
+4. **Unique names**: no test name repeats across the fuzz files.
+5. **A coverage summary**: the tests added and what each covers.
