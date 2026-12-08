@@ -3,22 +3,22 @@ name: logs
 description: "OCaml Logs library patterns for structured logging. Use when Claude needs to: (1) Add logging to OCaml modules, (2) Create per-module log sources, (3) Use appropriate log levels, (4) Add structured tags to log messages"
 ---
 
-# OCaml Logs Patterns
+# OCaml Logs patterns
 
-The `logs` library provides structured logging with per-module sources.
+The `logs` library logs through one source per module.
 
-## Module Setup
+## Module setup
 
-Every module that logs should create its own source:
+Every module that logs creates its own source:
 
 ```ocaml
 let log_src = Logs.Src.create "project.module_name"
 module Log = (val Logs.src_log log_src : Logs.LOG)
 ```
 
-This is the standard idiom. Do NOT attempt to abstract or deduplicate this boilerplate.
+This is the standard idiom. Do NOT abstract or deduplicate these two lines.
 
-## Log Levels
+## Log levels
 
 | Level | Function | Use Case |
 |-------|----------|----------|
@@ -28,7 +28,7 @@ This is the standard idiom. Do NOT attempt to abstract or deduplicate this boile
 | Info | `Log.info` | State transitions, progress |
 | Debug | `Log.debug` | Verbose debugging details |
 
-## Basic Logging
+## Logging
 
 ```ocaml
 Log.info (fun m -> m "Processing %d items" count);
@@ -36,9 +36,9 @@ Log.err (fun m -> m "Failed to connect: %s" reason);
 Log.debug (fun m -> m "Request: %a" Request.pp req)
 ```
 
-## Structured Tags
+## Structured tags
 
-Add context with tags for filtering/analysis:
+Tags add context to filter and analyse on:
 
 ```ocaml
 Log.info (fun m ->
@@ -46,9 +46,9 @@ Log.info (fun m ->
       ~tags:(Logs.Tag.add "channel_id" channel Logs.Tag.empty))
 ```
 
-## Reporter Setup (bin/)
+## Reporter setup (bin/)
 
-In CLI applications, set up the reporter in `bin/common.ml`:
+In a CLI, set up the reporter in `bin/common.ml`:
 
 ```ocaml
 let setup_log style_renderer level =
