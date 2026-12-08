@@ -3,39 +3,30 @@ name: tutorials
 description: Creating OCaml library tutorials using .mld documentation format with MDX executable examples. Use when discussing tutorials, documentation, .mld files, MDX, or interactive documentation.
 ---
 
-# OCaml Tutorial Creation
+# Writing OCaml tutorials
 
-## When to Use This Skill
+## When to use
 
-Invoke this skill when:
-- Creating tutorials for OCaml libraries
-- Working with .mld documentation format
-- Setting up MDX for executable examples
-- Discussing interactive documentation
+Use this skill to write a tutorial for an OCaml library, to work with the .mld
+documentation format, to set up MDX for executable examples, or to discuss
+interactive documentation.
 
-## Overview
+A tutorial introduces one idea at a time and goes from simple to complex. It
+shows practical patterns, and MDX runs every example.
 
-Prose in `.mld` pages and in the doc comments a tutorial quotes follows the
-`doc-style` skill. Load it before writing them. A tutorial may address the
-reader and explain motivation, which reference documentation may not, but the
+Prose in `.mld` pages, and in the doc comments a tutorial quotes, follows the
+`doc-style` skill: load it before writing them. A tutorial may address the
+reader and explain motivation, which reference documentation may not. Its
 sentences are still complete and free of filler.
 
-OCaml tutorials should:
-- Introduce concepts gently
-- Use executable code examples via MDX
-- Progress from simple to complex
-- Include practical patterns and use cases
+## Files
 
-## File Structure
+1. a `doc/` directory at the project root;
+2. `tutorial.mld`: the tutorial;
+3. `index.mld`: the documentation index;
+4. `dune`: the build rules.
 
-### Required Components
-
-1. **doc/ directory** in project root
-2. **tutorial.mld** - Main tutorial content
-3. **index.mld** - Documentation index
-4. **dune** - Build rules
-
-### doc/dune Configuration
+### doc/dune
 
 ```dune
 (mdx
@@ -47,7 +38,7 @@ OCaml tutorials should:
  (mld_files index tutorial))
 ```
 
-### dune-project Updates
+### dune-project
 
 Enable MDX:
 
@@ -55,7 +46,7 @@ Enable MDX:
 (using mdx 0.4)
 ```
 
-Add MDX as doc dependency:
+Add MDX as a doc dependency:
 
 ```dune
 (package
@@ -66,9 +57,9 @@ Add MDX as doc dependency:
   (odoc :with-doc)))
 ```
 
-## .mld Format
+## The .mld format
 
-### Document Structure
+### Headings
 
 ```
 {0 Topic Name Tutorial}
@@ -84,9 +75,9 @@ Section content.
 Subsection content.
 ```
 
-### Executable Code Blocks
+### Executable code
 
-Use `{@ocaml[...]}` for executable examples:
+Write executable examples in `{@ocaml[...]}`:
 
 ```
 {@ocaml[
@@ -95,14 +86,14 @@ val x : int = 2
 ]}
 ```
 
-- Lines starting with `#` are input
-- Following lines are expected output
-- MDX verifies output at build time
-- Use `;;` to terminate expressions
+- A line starting with `#` is input.
+- The lines after it are the expected output.
+- MDX checks the output at build time.
+- End each expression with `;;`.
 
-### Non-Executable Code
+### Verbatim text
 
-Use `{v ... v}` for verbatim blocks:
+Write non-executable text in `{v ... v}`:
 
 ```
 {v
@@ -111,7 +102,7 @@ age: 30
 v}
 ```
 
-### Cross-References
+### Cross-references
 
 ```
 {!Library.function_name}          - Function reference
@@ -133,26 +124,26 @@ v}
 }
 ```
 
-### Formatting
+### Bold and italic
 
 ```
 {b bold text}
 {i italic text}
 ```
 
-## Tutorial Content Guidelines
+## Content
 
-### Structure
+### Sections, in order
 
-1. **Setup** - How to load the library
-2. **Basic Usage** - Simplest examples
-3. **Core Concepts** - Main types and functions
-4. **Common Patterns** - Real-world usage
-5. **Advanced Features** - Complex functionality
-6. **Error Handling** - How errors work
-7. **Summary** - Quick reference
+1. **Setup**: how to load the library
+2. **Basic Usage**: the simplest examples
+3. **Core Concepts**: the main types and functions
+4. **Common Patterns**: real-world usage
+5. **Advanced Features**: the complex functionality
+6. **Error Handling**: how errors work
+7. **Summary**: a quick reference
 
-### Setup Section
+### Setup section
 
 ```
 {1 Setup}
@@ -163,15 +154,15 @@ v}
 ]}
 ```
 
-### Best Practices
+### Rules
 
-1. **Show output** - Include expected output in examples
-2. **Use consistent naming** - Variables carry through examples
-3. **Build complexity gradually** - Each example builds on previous
-4. **Explain the "why"** - Not just syntax, but when to use features
-5. **Reference documentation** - Link to API docs
+1. **Show the output** of every example.
+2. **Keep names consistent**: a variable carries through the examples.
+3. **Add one step at a time**: each example builds on the previous one.
+4. **Say when to use a feature**, not only its syntax.
+5. **Link to the API documentation.**
 
-## Verification
+## Check the result
 
 ```bash
 dune build @check    # Verify syntax
@@ -179,13 +170,10 @@ dune build @doc      # Build documentation
 dune runtest         # Run MDX tests (if configured)
 ```
 
-## Common Issues
+## Errors and fixes
 
-### Unresolved References
-Use fully qualified names: `{!Library.of_string}` not `{!of_string}`
-
-### MDX Not Found
-Enable in dune-project: `(using mdx 0.4)`
-
-### Output Mismatch
-Run code manually, update expected output. Use `<abstr>` for abstract values.
+- **Unresolved reference**: use the fully qualified name, `{!Library.of_string}`
+  and not `{!of_string}`.
+- **MDX not found**: enable it in dune-project with `(using mdx 0.4)`.
+- **Output mismatch**: run the code by hand and update the expected output.
+  Write `<abstr>` for an abstract value.
