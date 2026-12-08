@@ -3,11 +3,9 @@ name: project-setup
 description: "Standards for OCaml project metadata files. Use when initializing a new OCaml library/module, preparing for opam release, setting up CI, discussing project structure, or ensuring proper .mli/.ocamlformat files exist."
 ---
 
-# OCaml Project Setup
+# OCaml project setup
 
-## Required Files
-
-Every OCaml project needs:
+## Required files
 
 | File | Purpose |
 |------|---------|
@@ -19,12 +17,10 @@ Every OCaml project needs:
 | `README.md` | Project documentation |
 | CI config | GitHub Actions / GitLab CI / Tangled |
 
-## Interface Files (.mli)
+## Interface files (.mli)
 
-**Every library module must have an `.mli` file** for:
-- Clear API boundaries
-- Proper encapsulation
-- Documentation surface
+**Every library module has an `.mli` file.** It sets the API boundary, hides
+the implementation and carries the documentation.
 
 ```ocaml
 (* lib/user.mli *)
@@ -47,14 +43,14 @@ val pp : t Fmt.t
 (** [pp ppf u] formats [u] on [ppf]. *)
 ```
 
-**Documentation style**: written in the voice of a POSIX manual page. Load the
-`doc-style` skill before writing any of it. In short, a function's doc opens
-`[f x y] is ...`, every doc comment is full sentences ending in a full stop, no
+Write documentation in the voice of a POSIX manual page, and load the
+`doc-style` skill before writing any. In short, a function's doc opens
+`[f x y] is ...`. Every doc comment is full sentences ending in a full stop. No
 colon or em dash joins clauses, and nothing describes the implementation.
 
-## Standard Module Interface
+## Standard module interface
 
-For modules with a central type `t`:
+A module with a central type `t` exposes:
 
 ```ocaml
 type t
@@ -67,9 +63,9 @@ val of_json : Yojson.Safe.t -> (t, string) result
 val to_json : t -> Yojson.Safe.t
 ```
 
-## OCamlFormat Configuration
+## OCamlFormat
 
-**Required**: `.ocamlformat` in project root.
+**Required**: `.ocamlformat` at the project root.
 
 ```
 version = 0.28.1
@@ -77,25 +73,25 @@ version = 0.28.1
 
 Run `dune fmt` before every commit.
 
-## Logging Setup
+## Logging
 
-Each module using logging should declare a source:
+Each module that logs declares a source:
 
 ```ocaml
 let log_src = Logs.Src.create "project.module"
 module Log = (val Logs.src_log log_src : Logs.LOG)
 ```
 
-Log levels:
-- `Log.app` - Always shown (startup)
-- `Log.err` - Critical errors
-- `Log.warn` - Potential issues
-- `Log.info` - Informational
-- `Log.debug` - Verbose debugging
+Levels:
+- `Log.app`: always shown (startup)
+- `Log.err`: critical errors
+- `Log.warn`: potential issues
+- `Log.info`: information
+- `Log.debug`: verbose debugging
 
-## User Configuration
+## User configuration
 
-Read from `~/.claude/ocaml-config.json`:
+Read it from `~/.claude/ocaml-config.json`:
 
 ```json
 {
@@ -107,9 +103,9 @@ Read from `~/.claude/ocaml-config.json`:
 }
 ```
 
-## License Headers
+## License headers
 
-Every source file starts with license header:
+Every source file starts with a license header:
 
 ```ocaml
 (*---------------------------------------------------------------------------
@@ -118,7 +114,7 @@ Every source file starts with license header:
  ---------------------------------------------------------------------------*)
 ```
 
-## Project Structure
+## Layout
 
 ```
 project/
@@ -168,28 +164,27 @@ project/
   (alcotest (and :with-test (>= 1.7.0)))))
 ```
 
-**Source options**:
-- `(source (tangled handle/repo))` - Tangled hosting (default for monopam)
-- `(source (github user/repo))` - GitHub hosting
-- `(source (gitlab user/repo))` - GitLab hosting
+Source stanzas:
+- `(source (tangled handle/repo))`: Tangled hosting (default for monopam)
+- `(source (github user/repo))`: GitHub hosting
+- `(source (gitlab user/repo))`: GitLab hosting
 
-**Note**: Don't add `(version ...)` - added at release time.
+Do not add `(version ...)`. The release adds it.
 
-### Tangled Source Syntax
+### Tangled source
 
-For projects hosted on tangled.org, use the succinct source stanza:
+A project hosted on tangled.org uses the short source stanza:
 
 ```lisp
 (source (tangled user.domain/project-name))
 ```
 
-Examples:
-- `(source (tangled anil.recoil.org/ocaml-brotli))`
-- `(source (tangled user.example.org/my-library))`
+For example `(source (tangled anil.recoil.org/ocaml-brotli))` or
+`(source (tangled user.example.org/my-library))`.
 
-## Tangled CI Configuration
+## Tangled CI
 
-For projects hosted on tangled.org, create `.tangled/workflows/build.yml`:
+A project hosted on tangled.org has `.tangled/workflows/build.yml`:
 
 ```yaml
 when:
@@ -245,7 +240,7 @@ steps:
       opam exec -- dune runtest --verbose
 ```
 
-### Tangled Workflow Syntax
+### Workflow fields
 
 | Field | Description |
 |-------|-------------|
@@ -255,7 +250,7 @@ steps:
 | `environment` | Global or per-step environment variables |
 | `steps` | Build steps with `name` and `command` |
 
-Per-step environment variables:
+Environment variables for one step:
 
 ```yaml
 steps:
@@ -268,7 +263,7 @@ steps:
 
 ## Templates
 
-See `templates/` directory for:
+The `templates/` directory holds:
 - `dune-project.template`
 - `dune-root.template`
 - `ci-github.yml`
