@@ -171,6 +171,7 @@ let () = Logs.Src.set_level Requests.src (Some Logs.Warning)
 3. **Isolated Tests**: Each test should be independent and not rely on external state.
 4. **Clear Test Names**: Test names should describe what they test, not how.
 5. **Test Inclusion**: All test suites must be included in the main test runner.
+6. **A test runs in under ten seconds.** A package's suite, `dune test <dir>` from a warm build, finishes in under ten seconds; a slower test is a defect of the test or of the code under it, found from the build's own trace, and is fixed or filed, never left. Check it with `dune build <dir>` first (the build is not the test's time), then `timeout 10 dune test <dir>`: exit 124 means the suite is over its bound.
 
 ## Naming Conventions
 
