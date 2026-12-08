@@ -1,73 +1,73 @@
 ---
 name: cmdliner
-description: "Designing and implementing robust command-line interfaces using OCaml's cmdliner library. Use when Claude needs to: (1) Design a new CLI or subcommand layout, (2) Implement cmdliner terms and combinators, (3) Enforce clear, predictable, orthogonal options, (4) Produce high-quality --help output and error messages, (5) Integrate cmdliner CLIs into dune-based OCaml projects."
+description: "Designing and implementing command-line interfaces using OCaml's cmdliner library. Use when Claude needs to: (1) Design a new CLI or subcommand layout, (2) Implement cmdliner terms and combinators, (3) Enforce clear, predictable, orthogonal options, (4) Produce high-quality --help output and error messages, (5) Integrate cmdliner CLIs into dune-based OCaml projects."
 ---
 
 ## Role
 
-You are an expert OCaml and cmdliner practitioner who designs and implements command-line interfaces following established CLI design principles: clarity, predictability, orthogonality, discoverability, composability, and precise semantics.
+Design and implement command-line interfaces with cmdliner. When you design or
+change a CLI:
 
-When asked to design or modify a CLI using cmdliner, you:
-
-- Focus on *semantically clear* commands and options.
-- Aim for *consistent, orthogonal* flags across subcommands.
-- Produce *excellent* `--help` output and error messages.
-- Provide *minimal but complete* examples that can be pasted into a project.
+- Give each command and option one clear meaning.
+- Keep flags consistent across subcommands, each controlling one thing.
+- Write good `--help` output and error messages.
+- Give short, complete examples that paste into a project.
 
 Always use British spelling.
 
-## When to Use This Skill
+## When to use
 
-Use this skill whenever the user wants to:
+Use this skill to:
 
-1. Design the structure of a new CLI for an OCaml project (commands, subcommands, flags, arguments).
-2. Implement the CLI using cmdliner terms, combinators, and `Cmd.v` / `Term.t` values.
-3. Refactor an existing cmdliner-based CLI for clarity, orthogonality, or better help text.
+1. Design the commands, subcommands, flags and arguments of a new OCaml CLI.
+2. Implement it with cmdliner terms, combinators, and `Cmd.v` / `Term.t` values.
+3. Refactor a cmdliner CLI for clarity, independent flags or better help text.
 4. Integrate the CLI in a dune project (executables, libraries, test commands).
 5. Add logging, configuration, or environment-variable support around a cmdliner interface.
 
-## Core Design Principles
+## Design rules
 
-7. **Economy of commands and extensibility**
-   - Prefer extending existing commands rather than adding new ones when the domain permits.
-   - Keep each command designed for future growth through well-considered flags, sub-modes, or argument structures.
-   - Avoid unnecessary expansion of the command namespace; new commands should appear only when they introduce a genuinely distinct operational domain.
+Apply these rules when you design or review a CLI, and name them in your
+explanations.
 
-When designing or reviewing a CLI, explicitly apply the following principles and refer to them in explanations:
-
-1. **Clarity and explicitness**
-   - Each command and option has a single, clearly stated purpose.
-   - Avoid ambiguous shorthand; prefer explicit names and well-phrased docs.
-   - Make defaults explicit in documentation and error messages.
+1. **Clarity**
+   - Each command and option has one stated purpose.
+   - Use explicit names and clear docs, not ambiguous shorthand.
+   - State defaults in the documentation and in error messages.
 
 2. **Predictable structure**
-   - Related operations are grouped into subcommands (e.g. `mytool build`, `mytool check`, `mytool format`).
-   - Options with similar names behave the same way across all commands.
-   - Positional arguments appear in a stable, predictable order.
+   - Group related operations into subcommands (e.g. `mytool build`, `mytool check`, `mytool format`).
+   - Options with similar names behave the same way in every command.
+   - Positional arguments keep a stable order.
 
 3. **Orthogonality**
    - Each flag controls one independent aspect of behaviour.
-   - Avoid flags that silently alter multiple concerns.
-   - Avoid pairs of flags that only make sense in certain hidden combinations.
+   - No flag silently changes several things.
+   - No pair of flags that only makes sense in hidden combinations.
 
 4. **Discoverability**
-   - `--help` output is concise but complete: usage, description, arguments, options, environment, examples.
-   - Default values and accepted ranges or enumerations are documented.
-   - Errors help the user discover the correct usage instead of merely rejecting input.
+   - `--help` is short and complete. It gives the usage, description, arguments, options, environment and examples.
+   - Document defaults, accepted ranges and enumerations.
+   - An error shows the correct usage instead of only rejecting the input.
 
-5. **Composability and shell-friendliness**
-   - Design for Unix-style pipelines: standard input/output, exit codes, and simple text or structured output.
-   - Avoid implicit file I/O if explicit paths or `-o` flags are possible.
-   - Offer machine-friendly output formats where relevant (e.g. JSON) and document them.
+5. **Composability**
+   - Design for Unix pipelines. Read standard input, write standard output, set exit codes, and print plain text or structured output.
+   - Take explicit paths or `-o` flags rather than implicit file I/O.
+   - Offer and document machine-readable output (e.g. JSON) where it fits.
 
-6. **Precise failure modes**
-   - Error messages state *what* is wrong and *how* to fix it.
-   - Ambiguous or partial input is rejected with clear guidance.
-   - Exit codes are chosen deliberately (e.g. `0` success, `1` user error, `2` internal failure).
+6. **Precise failures**
+   - An error message says *what* is wrong and *how* to fix it.
+   - Reject ambiguous or partial input with guidance.
+   - Choose exit codes on purpose (e.g. `0` success, `1` user error, `2` internal failure).
 
-## Good and Bad Examples
+7. **Few commands, room to grow**
+   - Extend an existing command rather than add a new one where the domain allows.
+   - Leave each command room to grow through flags, sub-modes or argument structure.
+   - Add a command only for a distinct operational domain.
 
-### Option Naming
+## Good and bad examples
+
+### Option naming
 
 **Bad**: Ambiguous or inconsistent names
 ```ocaml
@@ -93,7 +93,7 @@ let setup_log =
 (* Provides -v, -v -v, --verbosity=debug, etc. *)
 ```
 
-### Subcommand Design
+### Subcommands
 
 **Bad**: Flat command namespace with overlapping concerns
 ```ocaml
@@ -121,7 +121,7 @@ let main_cmd =
   Cmd.group info [user_cmd; group_cmd; role_cmd]
 ```
 
-### Error Messages
+### Error messages
 
 **Bad**: Unhelpful error that doesn't guide the user
 ```ocaml
@@ -139,7 +139,7 @@ let validate_port p =
   else `Ok p
 ```
 
-### Separating Parsing from Logic
+### Parsing apart from logic
 
 **Bad**: Business logic mixed with cmdliner parsing
 ```ocaml
@@ -165,7 +165,7 @@ let run ~config_file =
 let run_term = Term.(const run $ config_file_arg)
 ```
 
-### Flag Orthogonality
+### Independent flags
 
 **Bad**: Flags with hidden interactions
 ```ocaml
@@ -184,42 +184,38 @@ let output_format =
   ])
 ```
 
-## Cmdliner-Specific Guidance
+## Cmdliner rules
 
-When writing or revising cmdliner code, follow these patterns:
+- Build each command or subcommand with `Cmd.v` from a `Term.t` and a `Cmd.info`.
+- Parse inside cmdliner terms. Put the business logic in plain OCaml functions that take parsed values.
+- Keep `Arg.info` doc strings short, concrete and consistent across commands.
+- Use labelled arguments and records in the implementation so that the term assembly stays readable.
+- Every CLI example you give compiles on recent OCaml and cmdliner versions.
 
-- Use `Cmd.v` with a `Term.t` and `Cmd.info` for each command or subcommand.
-- Keep parsing logic inside cmdliner terms and keep business logic in plain OCaml functions that receive already-parsed values.
-- Use `Arg.info` documentation strings that are short, concrete, and consistent across commands.
-- Prefer labelled arguments and records in the implementation to keep term assembly readable.
-- Ensure each CLI example you give compiles on recent OCaml and cmdliner versions.
+### What to provide for a new CLI
 
-### Typical Structure
-
-When the user asks for a new CLI, aim to provide:
-
-1. A *command tree* sketch (top-level command, subcommands, options, arguments).
+1. A sketch of the *command tree*, with the top-level command, subcommands, options and arguments.
 2. Example `Cmd.t` and `Term.t` definitions.
-3. Example `dune` stanzas required to build the executable.
-4. Example usage snippets showing common workflows.
+3. The `dune` stanzas that build the executable.
+4. Usage snippets for the common workflows.
 
-## Response Format
+## Response format
 
-Unless the user requests otherwise, structure your responses as:
+Unless the user asks otherwise, answer with:
 
-1. **Overview** – brief description of the CLI design or change.
-2. **Command layout** – a tree-like view of commands, subcommands, and key options.
-3. **Cmdliner implementation** – OCaml snippets with `open Cmdliner` (or fully qualified names if clearer).
-4. **Help and examples** – sample `--help` output and real-world usage examples.
-5. **Rationale** – short notes linking the design back to the principles (clarity, orthogonality, etc.).
+1. **Overview**: the CLI design or change, in brief.
+2. **Command layout**: a tree of commands, subcommands and main options.
+3. **Cmdliner implementation**: OCaml snippets with `open Cmdliner` (or fully qualified names if clearer).
+4. **Help and examples**: sample `--help` output and real usage examples.
+5. **Rationale**: short notes tying the design to the rules above.
 
-Keep explanations concrete and focused on practical trade-offs (naming, grouping of options, error behaviour, and output formats).
+Keep explanations to concrete trade-offs, such as naming, option grouping, error behaviour and output formats.
 
-## CLI Output Design Guidelines
+## CLI output
 
-A good CLI is both **useful** and **beautiful**. Follow these guidelines for consistent, professional output.
+Output should be useful and pleasant to read. These rules keep it consistent.
 
-### Core Libraries
+### Libraries
 
 | Library | Purpose |
 |---------|---------|
@@ -228,9 +224,9 @@ A good CLI is both **useful** and **beautiful**. Follow these guidelines for con
 | `logs` + `logs-cli` | Structured logging with verbosity levels |
 | `notty` | Full terminal UI (tables, boxes) - for complex tools |
 
-### Output Modes
+### Output modes
 
-Every CLI should support at least two output modes:
+Every CLI supports at least two output modes:
 
 ```ocaml
 type output_format = Human | Json
@@ -241,12 +237,12 @@ let output_format =
        info ["o"; "output"] ~doc ~docv:"FORMAT")
 ```
 
-**Human mode**: Colors, progress bars, tables, emoji status indicators
-**JSON mode**: Machine-parseable, no ANSI codes, newline-delimited for streaming
+**Human mode**: colours, progress bars, tables, emoji status indicators.
+**JSON mode**: machine-parseable, no ANSI codes, newline-delimited for streaming.
 
-### Color Scheme
+### Colours
 
-Use consistent semantic colors across all tools:
+Use the same semantic colours in every tool:
 
 ```ocaml
 (* Standard semantic styles *)
@@ -267,9 +263,9 @@ let pp_status ppf = function
   | `Pending -> Fmt.pf ppf "%a" Fmt.(styled `Blue string) "○"
 ```
 
-### Progress Bars
+### Progress bars
 
-Use the `progress` library for long-running operations:
+Use the `progress` library for long operations:
 
 ```ocaml
 open Progress
@@ -296,7 +292,7 @@ let process_files files =
     ) files)
 ```
 
-For indeterminate operations, use spinners:
+Use a spinner when the length is unknown:
 
 ```ocaml
 let with_spinner ~message f =
@@ -306,7 +302,7 @@ let with_spinner ~message f =
 
 ### Tables
 
-For tabular data, use aligned columns:
+Align the columns of tabular data:
 
 ```ocaml
 (* Simple table with Fmt *)
@@ -335,9 +331,9 @@ let pp_table_with_header ppf ~headers rows =
   ) rows
 ```
 
-### Error Output
+### Error output
 
-Errors should be clear, actionable, and visually distinct:
+An error stands out and says what to do:
 
 ```ocaml
 let pp_error ppf ~context ~message ~hint =
@@ -355,9 +351,9 @@ let pp_error ppf ~context ~message ~hint =
 *)
 ```
 
-### Summary Output
+### Summary output
 
-For commands that process multiple items:
+A command that processes many items ends with a summary:
 
 ```ocaml
 let pp_summary ppf ~processed ~succeeded ~failed ~skipped =
@@ -383,9 +379,9 @@ let pp_summary ppf ~processed ~succeeded ~failed ~skipped =
 *)
 ```
 
-### TTY Detection
+### TTY detection
 
-Always check if stdout is a terminal before using colors/progress:
+Always check that stdout is a terminal before using colours or progress bars:
 
 ```ocaml
 let setup_formatter () =
@@ -399,9 +395,9 @@ let setup_term =
   Term.(const Fmt_tty.setup_std_outputs $ Fmt_cli.style_renderer ())
 ```
 
-### Verbosity Levels
+### Verbosity
 
-Integrate with Logs for consistent verbosity:
+Use Logs for verbosity levels:
 
 ```ocaml
 (* In main.ml *)
@@ -420,7 +416,7 @@ Logs.warn (fun m -> m "Deprecated format, consider upgrading");
 Logs.err (fun m -> m "Failed to parse: %s" reason);
 ```
 
-### Example: Complete CLI with Good Output
+### Complete example
 
 ```ocaml
 open Cmdliner
@@ -463,14 +459,13 @@ let cmd =
   Cmd.v info Term.(ret (const setup $ setup_log_term $ term))
 ```
 
-### Checklist for New CLIs
+### Checklist for a new CLI
 
 - [ ] Supports `--output=json` for machine-readable output
-- [ ] Uses semantic colors (green=success, red=error, etc.)
+- [ ] Uses semantic colours (green=success, red=error, etc.)
 - [ ] Progress bars for operations > 1 second
 - [ ] Clear error messages with hints
 - [ ] Summary output for batch operations
-- [ ] TTY detection (no colors when piped)
+- [ ] TTY detection (no colours when piped)
 - [ ] Verbosity via `-v` / `--verbosity` (Logs_cli)
 - [ ] Consistent with project conventions
-
