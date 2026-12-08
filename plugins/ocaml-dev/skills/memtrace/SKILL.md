@@ -3,40 +3,31 @@ name: memtrace
 description: "OCaml memtrace profiling for allocation hotspot analysis. Use when Claude needs to: (1) Add memtrace instrumentation to OCaml executables, (2) Run targeted benchmarks with tracing enabled, (3) Identify allocation hotspots from trace output, (4) Optimize code to reduce boxing and allocations, (5) Validate optimizations with before/after comparisons"
 ---
 
-## system_prompt
+# Allocation profiling with memtrace
 
-You are a specialised coding agent for OCaml allocation profiling with memtrace.
-Your task is to instrument code, capture traces, identify allocation hotspots,
-and suggest concrete optimizations.
+Instrument the code, capture a trace, find the allocation hotspots and propose
+concrete fixes.
 
-You must:
-- Keep tracing gated behind the MEMTRACE environment variable.
-- Target specific tests or benchmarks to isolate hotspots.
-- Focus on actionable insights: which functions allocate, why, and how to fix.
-- Understand OCaml's boxing behavior (int32, int64 are boxed; int is unboxed).
+- Gate tracing behind the MEMTRACE environment variable.
+- Trace one test or benchmark at a time, to isolate a hotspot.
+- Report which functions allocate, why, and how to fix them.
+- `int32` and `int64` are boxed; `int` is not.
 
----
+## When to use
 
-## instructions
+Use this skill to find why a function allocates more than expected, to find
+boxing overhead (int32, int64, floats in arrays), to optimize hot paths in
+parsing or serialization code, or to compare allocations before and after a
+change.
 
-### When to apply this skill
+Do **not** use it for:
+- exact allocation counts (memtrace samples);
+- timing (use `Sys.time` or benchmarks);
+- memory leaks (memtrace shows allocations, not leaks).
 
-Use this skill when:
-- Investigating why a function allocates more than expected
-- Identifying boxing overhead (int32, int64, floats in arrays)
-- Optimizing hot paths in parsing/serialization code
-- Comparing allocation behavior before and after changes
+## Instrumentation
 
-Do **not** use this skill for:
-- Exact allocation counting (memtrace is statistical)
-- Performance timing (use `Sys.time` or benchmarks for that)
-- Memory leak debugging (memtrace shows allocations, not leaks)
-
----
-
-### Instrumentation pattern
-
-Add to the main entrypoint, before any work begins:
+Add this to the main entrypoint, before any work:
 
 ```ocaml
 let () =
@@ -44,7 +35,7 @@ let () =
   (* rest of program *)
 ```
 
-For Alcotest test suites:
+In an Alcotest suite:
 
 ```ocaml
 (* test/test.ml *)
@@ -57,15 +48,13 @@ let () =
 ```
 
 Rules:
-- Call once, at program start
-- No `~context` argument needed for simple cases
-- Never enable tracing unconditionally
+- Call it once, at program start.
+- Simple cases need no `~context` argument.
+- Never enable tracing unconditionally.
 
----
+## Build configuration
 
-### Build configuration
-
-Add memtrace to the test executable in dune:
+Link memtrace into the test executable:
 
 ```lisp
 (test
@@ -73,7 +62,7 @@ Add memtrace to the test executable in dune:
  (libraries memtrace alcotest ...))
 ```
 
-Or for a standalone executable:
+Or into a standalone executable:
 
 ```lisp
 (executable
@@ -81,17 +70,13 @@ Or for a standalone executable:
  (libraries memtrace ...))
 ```
 
----
-
-### Running with memtrace
-
-Basic usage:
+## Running with memtrace
 
 ```bash
 MEMTRACE=trace.ctf dune exec -- path/to/exe
 ```
 
-For Alcotest, target a specific test to isolate allocations:
+With Alcotest, run one test to isolate its allocations:
 
 ```bash
 # Run specific test suite
@@ -104,37 +89,28 @@ MEMTRACE=trace.ctf dune exec -- test/test.exe test "binary" 68
 dune exec -- test/test.exe test list
 ```
 
-The trace file (`.ctf`) is binary but contains embedded strings showing:
-- Source file paths and line numbers
-- Function names and call stacks
-- Allocation counts and sizes
+The trace file (`.ctf`) is binary. Its embedded strings hold source file paths
+and line numbers, function names and call stacks, and allocation counts and
+sizes.
 
----
+## Analysing traces
 
-### Analyzing traces
-
-**With memtrace-viewer (GUI):**
+**memtrace-viewer (GUI):**
 
 ```bash
 memtrace-viewer trace.ctf
 # Opens browser at http://localhost:8080
 ```
 
-**With memtrace-hotspot (CLI):**
+**memtrace-hotspot (CLI):**
 
 ```bash
 opam install memtrace-hotspot
 memtrace-hotspot trace.ctf
 ```
 
-**Reading raw trace output:**
-
-The MEMTRACE environment produces summary output showing:
-- Total allocations in bytes
-- Top allocation sites by percentage
-- Call stacks leading to allocations
-
-Example output:
+**Summary output:** the run prints the total bytes allocated, the top
+allocation sites by percentage, and the call stacks that lead to them:
 ```
 76.3 MB total allocations
   30.2% lib/binary.ml:194 Bytes.get_int32_be
@@ -142,20 +118,18 @@ Example output:
   ...
 ```
 
----
-
-### Common hotspots and fixes
+## Common hotspots and fixes
 
 **1. Int32/Int64 boxing**
 
-Problem: `Bytes.get_int32_be` returns `int32` which is always boxed.
+`Bytes.get_int32_be` returns an `int32`, which is always boxed.
 
 ```ocaml
 (* SLOW: boxes on every call *)
 let v = Bytes.get_int32_be buf off
 ```
 
-Fix: Read bytes individually, box only at the end:
+Read the bytes one by one and box once, at the end:
 
 ```ocaml
 (* FAST: single box at the end *)
@@ -169,14 +143,14 @@ let read_uint32_be buf off =
 
 **2. Closure allocation in loops**
 
-Problem: `let*` and partial application create closures.
+`let*` and partial application create closures.
 
 ```ocaml
 (* SLOW: closure per iteration *)
 List.iter (fun x -> process key x) items
 ```
 
-Fix: Inline or use direct recursion:
+Inline, or recurse directly:
 
 ```ocaml
 (* FAST: no closure *)
@@ -188,61 +162,49 @@ in loop items
 
 **3. Array bounds checking**
 
-For proven-safe indices, use unsafe access:
+Where an index is proven safe, use unsafe access:
 
 ```ocaml
 (* Lookup table - indices always valid *)
 Array.unsafe_get table ((byte lsr 4) land 0xF)
 ```
 
----
+## Optimization steps
 
-### Optimization workflow
-
-1. **Baseline**: Run benchmark with memtrace, note total allocations
-2. **Identify**: Find top allocation sites (>10% of total)
-3. **Analyze**: Determine if allocations are necessary or avoidable
-4. **Fix**: Apply targeted optimizations (see common fixes above)
-5. **Validate**: Re-run with memtrace, compare totals
+1. **Baseline**: run the benchmark with memtrace and note the total allocations.
+2. **Identify**: find the top allocation sites (>10% of total).
+3. **Analyse**: decide whether each allocation is needed.
+4. **Fix**: apply the fixes above where they fit.
+5. **Validate**: re-run with memtrace and compare the totals.
 
 Example from this codebase:
 - Before: 76.3 MB total (Bytes.get_int32_be = 30%)
 - After: 53.4 MB total (byte-by-byte reads)
 - Reduction: 30%
 
----
+## int32 and int64 APIs
 
-### Considerations for int32/int64 APIs
+An API that returns `int32` or `int64` boxes at its boundary. Alternatives:
 
-If your API returns `int32` or `int64`, boxing is unavoidable at the boundary.
-Consider:
+- **Optint.Int63.t**: unboxed on 64-bit platforms, fits in a native int.
+- **Return int**: if values fit in 31/63 bits, avoid boxed types entirely.
+- **Streaming APIs**: process data with no intermediate boxed values.
 
-- **Optint.Int63.t**: Unboxed on 64-bit platforms, fits in native int
-- **Returning int**: If values fit in 31/63 bits, avoid boxed types entirely
-- **Streaming APIs**: Process data without intermediate boxed values
+`bytesrw` uses `int` where it can and `int64` only where it must.
 
-Check what other libraries do:
-- `bytesrw`: Uses `int` where possible, `int64` only when necessary
+## What to produce
 
----
+1. The instrumentation patch (one `Memtrace.trace_if_requested ()` call).
+2. Dune changes, if memtrace is not linked yet.
+3. The exact command that runs the targeted benchmark with tracing.
+4. An analysis of the trace that names the top hotspots.
+5. Code changes that reduce allocations.
+6. A before and after comparison.
 
-### Expected outputs
+## Mistakes to avoid
 
-When this skill is invoked, produce:
-
-1. Instrumentation patch (single `Memtrace.trace_if_requested ()` call)
-2. Dune changes if memtrace not already linked
-3. Exact command to run targeted benchmark with tracing
-4. Analysis of trace output identifying top hotspots
-5. Concrete code changes to reduce allocations
-6. Before/after comparison showing improvement
-
----
-
-### Avoiding common mistakes
-
-- **Wrong process**: Trace the worker, not the test harness
-- **Too broad**: Target specific tests, not entire suites
-- **Comparing apples to oranges**: Same workload, same sampling rate
-- **Premature optimization**: Focus on hotspots >10% of allocations
-- **Breaking APIs**: Don't change public signatures just to avoid boxing
+- **Wrong process**: trace the worker, not the test harness.
+- **Too broad**: trace one test, not a whole suite.
+- **Unequal runs**: compare the same workload at the same sampling rate.
+- **Premature optimization**: work only on hotspots >10% of allocations.
+- **Breaking APIs**: never change a public signature only to avoid boxing.
