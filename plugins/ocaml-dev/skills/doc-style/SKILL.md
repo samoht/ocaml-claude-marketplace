@@ -8,13 +8,12 @@ description: "OCaml comment and ocamldoc writing style, in the voice of a POSIX 
 Write ocamldoc the way a POSIX manual page is written. State what a thing is
 and what it does, in full sentences, and stop.
 
-Implementations carry no comments at all unless the code cannot speak for
-itself.
+An implementation carries no comment unless the code cannot say it.
 
-This skill covers *what to write*. For odoc reference syntax, cross-package
-links and build warnings, see the `ocaml-docs` skill.
+This skill covers *what to write*. The `ocaml-docs` skill covers odoc
+reference syntax, cross-package links and build warnings.
 
-## The Six Rules
+## Rules
 
 1. **Full sentences.** Every doc comment is one or more complete sentences,
    each ending in a full stop. No fragments, no bullet-point shorthand, no
@@ -49,8 +48,8 @@ val is_bot : t -> bool
 (** [is_bot u] is [true] if [u] is a bot user. *)
 ```
 
-Use `is` whenever the function has a meaningful result. Reserve an active verb
-for functions that exist for their effect.
+Use `is` when the function has a meaningful result. Use an active verb only
+for a function that exists for its effect.
 
 ```ocaml
 val flush : out_channel -> unit
@@ -95,7 +94,7 @@ Prefer naming arguments in the bracketed application over `@param` tags.
 
 ## Type and Value Documentation
 
-A type is documented by what its values represent, not by its representation.
+Document a type by what its values represent, not by its representation.
 
 ```ocaml
 type t
@@ -164,8 +163,8 @@ Delete these on sight.
 
 ## Comments in Implementations
 
-**Default is no comment.** If a reader who knows OCaml can see what the code
-does, the code says it already. Naming a value is better than commenting it.
+**Write no comment by default.** If a reader who knows OCaml can see what the
+code does, the code says it already. Name a value rather than comment it.
 
 Delete on sight:
 
@@ -184,7 +183,7 @@ Write a comment only for something the code cannot state:
   empty here, see [refill]. *)`.
 - A deliberate deviation or workaround, with the reason it exists.
 - A justification for an unsafe or unusual operation.
-- Why the obvious approach was rejected, when someone would otherwise
+- The reason the obvious approach was rejected, when someone would otherwise
   reinstate it.
 
 Kept comments are full sentences in `(* ... *)`, placed on the line above the
