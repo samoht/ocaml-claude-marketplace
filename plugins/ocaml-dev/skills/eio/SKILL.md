@@ -5,20 +5,20 @@ description: "Eio concurrency patterns for OCaml applications. Use when Claude n
 
 # Eio Concurrency
 
-## Core Concepts
+## Concepts
 
 ### Why Eio
 
-Eio is an effects-based IO library for OCaml 5. Advantages over Lwt/Async:
+Eio is an effects-based IO library for OCaml 5. Compared with Lwt and Async:
 
-- **Direct-style code**: No monads, concurrent code looks like sequential code
-- **Performance**: Real stacks, no heap allocations to simulate continuations
-- **Better backtraces**: Exceptions show proper call traces
-- **Platform optimization**: Generic API with optimized backends (Linux io_uring, POSIX, Windows)
+- **Direct style**: no monads; concurrent code reads like sequential code.
+- **Speed**: real stacks, no heap allocation to simulate continuations.
+- **Backtraces**: exceptions show the real call trace.
+- **Backends**: one API over Linux io_uring, POSIX and Windows backends.
 
-### Capability-Based Design
+### Capabilities
 
-Pass capabilities explicitly instead of using global resources:
+Pass capabilities explicitly. Never use global resources:
 
 ```ocaml
 type t = {
@@ -31,13 +31,13 @@ type t = {
 val connect : net:_ Eio.Net.t -> host:string -> connection
 ```
 
-**Do**: Pass `net`, `clock`, `fs` explicitly—makes dependencies clear and testable.
+**Do** pass `net`, `clock` and `fs` explicitly, so dependencies are visible and testable.
 
-**Don't**: Use global modules like `Unix.gettimeofday` or access ambient resources.
+**Don't** call global modules like `Unix.gettimeofday` or reach for ambient resources.
 
-### Structured Concurrency with Switches
+### Structured concurrency with switches
 
-`Eio.Switch.run` manages resource and fiber lifecycles:
+`Eio.Switch.run` owns the lifetime of resources and fibers:
 
 ```ocaml
 Eio.Switch.run @@ fun sw ->
@@ -46,13 +46,13 @@ Eio.Switch.run @@ fun sw ->
   process conn
 ```
 
-**Do**: Create switches in the smallest possible scope.
+**Do**: create a switch in the smallest scope.
 
-**Don't**: Take a switch argument if you could create one internally.
+**Don't**: take a switch argument when the function can create its own.
 
 ### Fibers
 
-Lightweight concurrent units running on a single core:
+A fiber is a lightweight concurrent unit on a single core:
 
 ```ocaml
 (* Run two operations concurrently *)
@@ -65,7 +65,7 @@ Eio.Fiber.both
 
 ### Cancellation
 
-Cancellation contexts form a tree. Uncaught exceptions propagate upward, cancelling siblings:
+Cancellation contexts form a tree. An uncaught exception propagates up and cancels the siblings:
 
 ```ocaml
 (* If one branch fails, the other gets Cancelled *)
@@ -74,7 +74,7 @@ Eio.Fiber.both
   (fun () -> other_work ())  (* receives Cancelled if may_fail raises *)
 ```
 
-Use `Cancel.protect` for operations that must complete:
+Wrap an operation that must complete in `Cancel.protect`:
 
 ```ocaml
 Eio.Cancel.protect @@ fun () ->
@@ -82,9 +82,9 @@ Eio.Cancel.protect @@ fun () ->
   flush_and_close connection
 ```
 
-## Common Patterns
+## Patterns
 
-### Concurrent Operations
+### Concurrent operations
 
 ```ocaml
 (* Parallel map *)
@@ -101,7 +101,7 @@ let with_timeout ~clock duration fn =
 Eio.Fiber.fork ~sw (fun () -> background_work ())
 ```
 
-### File Operations
+### Files
 
 ```ocaml
 let ( / ) = Eio.Path.( / )
@@ -125,7 +125,7 @@ match Eio.Path.kind ~follow:true path with
 | `Not_found -> ...
 ```
 
-### Network Operations
+### Network
 
 ```ocaml
 (* TCP client *)
@@ -148,15 +148,15 @@ let https_handler uri raw_flow =
 let client = Cohttp_eio.Client.make net ~https:(Some https_handler)
 ```
 
-### Buffered Reading
+### Buffered reading
 
-Always use `max_size` to prevent memory exhaustion:
+Always set `max_size`, so a peer cannot exhaust memory:
 
 ```ocaml
 let body = Eio.Buf_read.(of_flow ~max_size:10_000_000 flow |> take_all)
 ```
 
-### Synchronization Primitives
+### Synchronization primitives
 
 **Mutex**:
 ```ocaml
@@ -179,7 +179,7 @@ Eio.Stream.add queue item      (* producer *)
 let item = Eio.Stream.take queue  (* consumer, blocks if empty *)
 ```
 
-**Condition variables** (must check in loop):
+**Condition variables** (check in a loop):
 ```ocaml
 let cond = Eio.Condition.create ()
 let mutex = Eio.Mutex.create ()
@@ -194,9 +194,9 @@ Eio.Mutex.use_rw ~protect:false mutex (fun () ->
 Eio.Condition.broadcast cond
 ```
 
-## Integration with bytesrw
+## bytesrw
 
-Bridge Eio flows to bytesrw for streaming binary parsing:
+Bridge an Eio flow to bytesrw to parse a binary stream:
 
 ```ocaml
 (* Eio flow → bytesrw reader *)
@@ -217,11 +217,11 @@ let r = Binary.Reader.of_reader (reader_of_flow flow)
 let frame = Tc_frame.parse r  (* effects propagate through *)
 ```
 
-Note: This involves a copy from Cstruct (Bigarray) to bytes (heap). Unavoidable until OCaml has non-moving bytes.
+This copies from Cstruct (Bigarray) to bytes (heap). The copy stays until OCaml has non-moving bytes.
 
-## RNG Initialization
+## Initializing the RNG
 
-**Critical for crypto**: Initialize RNG before any crypto operations.
+Initialize the random number generator (RNG) before any crypto operation.
 
 ```ocaml
 (* For Eio applications *)
@@ -235,11 +235,11 @@ Eio_main.run @@ fun env ->
 Mirage_crypto_rng_unix.initialize (module Mirage_crypto_rng.Fortuna)
 ```
 
-Failure to initialize results in predictable random numbers, breaking crypto security.
+Without it, random numbers are predictable and the crypto is broken.
 
-## Error Handling
+## Errors
 
-Errors use `Eio.Io (err, context)` with nested error codes:
+Errors are `Eio.Io (err, context)` with nested error codes:
 
 ```ocaml
 try
@@ -262,7 +262,7 @@ Add context when re-raising:
 Eio.Exn.reraise_with_context exn "while connecting to %s" host
 ```
 
-For tests, hide backend details:
+In tests, hide backend details:
 
 ```ocaml
 Eio.Exn.Backend.show := false
@@ -270,9 +270,9 @@ Eio.Exn.Backend.show := false
 
 ## Testing with Eio_mock
 
-Library: `eio.mock` (not `eio_mock`)
+The library is `eio.mock`, not `eio_mock`.
 
-### Test Setup Pattern
+### Test setup
 
 ```ocaml
 let setup_test f () =
@@ -291,7 +291,7 @@ let test_something = setup_test @@ fun ~sw tmp ->
   (* test code here *)
 ```
 
-### Mock Flow
+### Mock flow
 
 ```ocaml
 let test_api_call () =
@@ -305,7 +305,7 @@ let test_api_call () =
   (* use flow *)
 ```
 
-### Simulating Chunked Data
+### Chunked data
 
 ```ocaml
 let test_partial_reads () =
@@ -319,7 +319,7 @@ let test_partial_reads () =
   (* Parser must handle values spanning chunks *)
 ```
 
-### Mock Network
+### Mock network
 
 ```ocaml
 let test_network () =
@@ -331,15 +331,15 @@ let test_network () =
   (* test network operations *)
 ```
 
-### Deadlock Detection
+### Deadlocks
 
-`Eio_mock.Backend.run` automatically detects deadlocks in tests.
+`Eio_mock.Backend.run` detects deadlocks in tests.
 
-## Good and Bad Examples
+## Good and bad examples
 
-### Capability Passing
+### Capabilities
 
-**Bad**: Using global/ambient resources
+**Bad**: global or ambient resources
 ```ocaml
 let fetch_data url =
   let now = Unix.gettimeofday () in  (* Global! *)
@@ -347,7 +347,7 @@ let fetch_data url =
   { timestamp = now; data = body }
 ```
 
-**Good**: Explicit capability parameters
+**Good**: explicit capability parameters
 ```ocaml
 let fetch_data ~net ~clock url =
   let now = Eio.Time.now clock in
@@ -356,16 +356,16 @@ let fetch_data ~net ~clock url =
   { timestamp = now; data = body }
 ```
 
-### Switch Scope
+### Switch scope
 
-**Bad**: Taking switch as argument when not needed
+**Bad**: a switch argument the function does not need
 ```ocaml
 (* Why does this need a switch? Caller must manage lifetime *)
 let read_config ~sw ~fs path =
   Eio.Path.load (fs / path)  (* No resources to manage! *)
 ```
 
-**Good**: Create switch internally when needed
+**Good**: a switch only where a resource needs one
 ```ocaml
 (* No switch needed - just reads a file *)
 let read_config ~fs path =
@@ -377,23 +377,23 @@ let with_connection ~sw ~net addr f =
   f conn  (* conn closed when sw exits *)
 ```
 
-### Buffered Reading
+### Buffered reading
 
-**Bad**: No size limit allows memory exhaustion
+**Bad**: no size limit, so memory can be exhausted
 ```ocaml
 let read_body flow =
   Eio.Buf_read.(of_flow flow |> take_all)  (* Unbounded! *)
 ```
 
-**Good**: Always specify max_size
+**Good**: always set max_size
 ```ocaml
 let read_body flow =
   Eio.Buf_read.(of_flow ~max_size:10_000_000 flow |> take_all)
 ```
 
-### Condition Variables
+### Condition variables
 
-**Bad**: Single check can miss wakeups
+**Bad**: a single check can miss wakeups
 ```ocaml
 Eio.Mutex.use_rw ~protect:false mutex (fun () ->
   if not (check_condition ()) then  (* Single if! *)
@@ -401,7 +401,7 @@ Eio.Mutex.use_rw ~protect:false mutex (fun () ->
   do_work ())
 ```
 
-**Good**: Loop until condition is true
+**Good**: loop until the condition holds
 ```ocaml
 Eio.Mutex.use_rw ~protect:false mutex (fun () ->
   while not (check_condition ()) do  (* Loop handles spurious wakeups *)
@@ -410,16 +410,16 @@ Eio.Mutex.use_rw ~protect:false mutex (fun () ->
   do_work ())
 ```
 
-### Error Handling
+### Errors
 
-**Bad**: Catching all Eio errors indiscriminately
+**Bad**: catching every Eio error the same way
 ```ocaml
 let connect addr =
   try Eio.Net.connect ~sw net addr
   with Eio.Io _ -> failwith "connection failed"  (* Loses context! *)
 ```
 
-**Good**: Match specific errors, preserve context
+**Good**: match specific errors and keep the context
 ```ocaml
 let connect addr =
   try Eio.Net.connect ~sw net addr
@@ -432,9 +432,9 @@ let connect addr =
       Eio.Exn.reraise_with_context exn "connecting to %s" addr
 ```
 
-### Mock Testing
+### Mock tests
 
-**Bad**: Mock flow without End_of_file hangs forever
+**Bad**: a mock flow without End_of_file hangs forever
 ```ocaml
 let test_read () =
   Eio_main.run @@ fun _env ->
@@ -446,7 +446,7 @@ let test_read () =
   read_all flow
 ```
 
-**Good**: Always end mock reads with End_of_file
+**Good**: always end mock reads with End_of_file
 ```ocaml
 let test_read () =
   Eio_main.run @@ fun _env ->
@@ -458,9 +458,9 @@ let test_read () =
   read_all flow
 ```
 
-### Cancellation Safety
+### Cancellation
 
-**Bad**: Critical cleanup can be cancelled
+**Bad**: cleanup that must finish can be cancelled
 ```ocaml
 Eio.Fiber.both
   (fun () -> may_fail ())
@@ -469,7 +469,7 @@ Eio.Fiber.both
     flush_and_close connection)  (* May be cancelled mid-flush! *)
 ```
 
-**Good**: Protect critical operations
+**Good**: protect it
 ```ocaml
 Eio.Fiber.both
   (fun () -> may_fail ())
@@ -479,7 +479,7 @@ Eio.Fiber.both
     flush_and_close connection)  (* Completes even if cancelled *)
 ```
 
-## Common Gotchas
+## Traps
 
 | Issue | Problem | Solution |
 |-------|---------|----------|
@@ -490,20 +490,20 @@ Eio.Fiber.both
 | Forgetting End_of_file | Mock flow hangs | Always end mock reads with `Raise End_of_file` |
 | Missing RNG init | Predictable crypto | Initialize before any crypto operations |
 
-## Library Integration
+## Other libraries
 
 | Library | Purpose | Notes |
 |---------|---------|-------|
 | Lwt_eio | Run Lwt + Eio together | Gradual migration path |
 | Async_eio | Run Async + Eio together | Experimental |
-| bytesrw | Streaming byte parsing | Requires copy (Cstruct→bytes) |
+| bytesrw | Streaming byte parsing | Copies from Cstruct to bytes |
 | cohttp-eio | HTTP client/server | Native Eio support |
 | tls-eio | TLS connections | Use with cohttp-eio for HTTPS |
 | mirage-crypto-rng | Crypto RNG | Use .unix sublibrary for entropy |
 
-## Best Practices
+## Rules
 
-| Practice | Description |
+| Rule | Description |
 |----------|-------------|
 | Capability passing | Pass `net`, `clock`, `fs` explicitly |
 | Structured concurrency | Use `Switch.run`, keep scopes small |
