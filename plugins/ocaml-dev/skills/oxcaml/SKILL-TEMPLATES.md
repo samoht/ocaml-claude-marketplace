@@ -3,22 +3,22 @@ name: oxcaml-templates
 description: "OxCaml ppx_template for generating mode-polymorphic and kind-polymorphic code variants with name mangling"
 ---
 
-# OxCaml Templates (ppx_template): Detailed Guide
+# OxCaml Templates (ppx_template)
 
-`ppx_template` generates multiple compile-time copies of code with
-different modes, kinds, or modalities. For `ppx_template
+`ppx_template` generates several compile-time copies of code with
+different modes, kinds or modalities. For `ppx_template
 v0.18~preview.133.03+642` (OxCaml 5.4.0-ox9). Enable it with
-`(preprocess (pps ppx_template))` — or `ppx_jane`, which includes it.
+`(preprocess (pps ppx_template))`, or with `ppx_jane`, which includes it.
 
-Two kinds of attribute:
+There are two kinds of attribute:
 
 - **poly** attributes *define* instances: `[@mode m = (global, local)]`,
-  `[@@kind k = (value, float64)]`. They only work inside a `%template`
-  node — outside one they are silently left in place and do nothing.
+  `[@@kind k = (value, float64)]`. They work only inside a `%template`
+  node. Outside one they are silently left in place and do nothing.
 - **mono** attributes *select* an instance: `(id [@mode local])`,
   `Float [@kind float64]`. They work **anywhere** in a file preprocessed
-  by the ppx; no enclosing `%template` is needed (except `[@synchro …]`,
-  which is silently ignored outside a `%template` node).
+  by the ppx, with no enclosing `%template`. The exception is
+  `[@synchro …]`, which is silently ignored outside a `%template` node.
 
 ## Extension Points
 
@@ -64,14 +64,14 @@ let%template[@mode m1 = (global, local), m2 = (portable, nonportable)]
    (defaults — global, nonportable — contribute no suffix) *)
 ```
 
-A single function may also take several values on the *same* axis; the
+A function may also take several values on the *same* axis. The
 instance is then named by all of them in order, e.g. Base's
 `List.fold__local__global` is selected by
 `(List.fold [@mode local global])`.
 
 ### The exclave_if_local Attribute
 
-Conditionally add `exclave_` for local returns:
+It adds `exclave_` in the local instance only:
 
 ```ocaml
 let%template[@mode m = (global, local)] make_pair x y =
@@ -81,12 +81,12 @@ let%template[@mode m = (global, local)] make_pair x y =
 (* local version: exclave_ (x, y) *)
 ```
 
-**Restrictions**: without further annotation it is only valid on:
-- Pure syntactic allocations (tuples, records, …) built entirely from
+**Restrictions**: without further annotation it is valid only on:
+- Pure syntactic allocations (tuples, records, etc.) built entirely from
   identifiers, record fields and constants
 - Tailcalls
 
-Any other expression needs an explicit justification via `~reasons`
+Any other expression needs a reason in `~reasons`
 (`May_return_local`, `May_return_regional`, `Will_return_unboxed`):
 
 ```ocaml
@@ -139,7 +139,7 @@ let%template f (type a : k) (x : a) : a = x
 
 ## Alloc Templates
 
-For ad-hoc polymorphism over allocation behavior (heap vs stack):
+For ad-hoc polymorphism over heap or stack allocation:
 
 ```ocaml
 let%template[@alloc a @ m = (heap_global, stack_local)]
@@ -151,9 +151,9 @@ let%template[@alloc a @ m = (heap_global, stack_local)]
 ```
 
 `a` is the alloc variable (`heap` / `stack`) and `m` the matching mode
-(`global` / `local`); only `a` is used for mangling. The pair can also
-be spelled `(heap @ global, stack @ local)`, and libraries that don't
-need to name the alloc variable write `[@@alloc __ @ m = …]`.
+(`global` / `local`). Only `a` is used for mangling. The pair can also
+be spelled `(heap @ global, stack @ local)`. A library that does not
+need to name the alloc variable writes `[@@alloc __ @ m = …]`.
 
 The alloc variable alone:
 
@@ -172,7 +172,7 @@ let%template[@alloc a = (heap, stack)]
 (* process__stack gets the [@zero_alloc] attribute *)
 ```
 
-`[@exclave_if_stack a]` may also be put on a `match`
+`[@exclave_if_stack a]` can also go on a `match`
 (`match[@exclave_if_stack a] t with …`).
 
 ## Modality Templates
@@ -219,13 +219,12 @@ end
 module Int_key = Make_key [@modality portable] (Int)
 ```
 
-`%template.portable` only makes sense on a **functor**; on a plain
-`struct … end` it does not select anything — it just emits two
-identical copies.
+`%template.portable` is useful only on a **functor**. On a plain
+`struct … end` it selects nothing and emits two identical copies.
 
 ## Floating Attributes
 
-Apply to all subsequent items in scope:
+A floating attribute applies to every later item in scope:
 
 ```ocaml
 [%%template:
@@ -241,7 +240,7 @@ val clamp : t @ m -> low:t @ m -> high:t @ m -> t @ m
 
 Available: `[@@@mode.default ...]`, `[@@@kind.default ...]`,
 `[@@@modality.default ...]`, `[@@@alloc.default ...]`. Without
-`.default`, names aren't mangled:
+`.default`, names are not mangled:
 
 ```ocaml
 [@@@mode m = (global, local)]  (* No mangling *)
@@ -250,8 +249,8 @@ Available: `[@@@mode.default ...]`, `[@@@kind.default ...]`,
 
 ## Name Mangling
 
-**WARNING: Mangling scheme may change. Don't rely on specific names —
-prefer the mono attributes (`(f [@kind bits64] [@mode local])`).**
+**WARNING: the mangling scheme may change. Do not rely on specific
+names; select with the mono attributes (`(f [@kind bits64] [@mode local])`).**
 
 ```
 base_name[__kind_suffix][__mode_suffix][__modality_suffix][__alloc_suffix]
@@ -272,8 +271,8 @@ grouped with single quotes; nested products nest the quotes
 
 Because `value_or_null` is also a default,
 `[@@kind k = (value, value_or_null)]` produces two unsuffixed
-instances and fails ("Variable f is bound several times…" on a `let`,
-"Multiple definition…" on a type or module) — use `.explicit` (below)
+instances and fails ("Variable f is bound several times..." on a `let`,
+"Multiple definition..." on a type or module). Use `.explicit` (below)
 for that.
 
 ### Explicit Mangling: `.explicit`
@@ -289,18 +288,18 @@ let%template id (type a : k) (x : a) = x
 Instances defined this way must also be *requested* with `.explicit`:
 `(id [@kind.explicit value])`. The ordinary `(id [@kind value])`
 drops the default and looks for plain `id`, which does not exist
-(`Unbound value id`). The same holds for modes — e.g.
-`Capsule.Prim.Key.box` only exists as
+(`Unbound value id`). The same holds for modes: e.g.
+`Capsule.Prim.Key.box` exists only as
 `(Key.box [@mode.explicit global unique])` and
 `(Key.box [@mode.explicit global aliased])`.
 
-Also: `.explicit_plus_unmangled`, `[@@@kind.default.explicit …]`,
+Related forms: `.explicit_plus_unmangled`, `[@@@kind.default.explicit …]`,
 `[@@@kind.default_if_multiple …]`.
 
 ### Punning
 
-Shorthand when you just want mangling without a new binding. Poly
-attributes need an enclosing `%template` node:
+Punning gives mangling without a new binding. Poly attributes need an
+enclosing `%template` node:
 
 ```ocaml
 [%%template
@@ -321,7 +320,7 @@ let%template h x = x [@@kind float64]  (* Just mangles to h__float64 *)
 ## Axes
 
 `kind`, `kind_set`, `mode`, `modality`, `alloc`, `synchro`. A variable
-name can't be reused across axes (or across mode sub-axes).
+name cannot be reused across axes (or across mode sub-axes).
 
 - **Modes accepted**: `global`/`local`, `nonportable`/`shareable`/
   `portable`, `uncontended`/`shared`/`contended`, `aliased`/`unique`,
@@ -355,8 +354,8 @@ float32)`, `base` (= `value` + `base_non_value`), and the variants
 
 ### Kind Coercion with `or`
 
-Inside a template, pick an instance at `k1` *or* fall back to another
-kind when `k1` is the default:
+Inside a template, `or` picks the instance at `k1`, or another kind
+when `k1` is the default:
 
 ```ocaml
 let%template foo (type a : k1) (_x : a) = ()
@@ -368,8 +367,8 @@ let%template bar (type a : k1) (x : a) = (foo [@kind (k1 or value_or_null)]) x
 
 ### Correlated Variables (Tuples)
 
-Template two variables together rather than over their product; the
-instance is named by the first component:
+Template two variables together rather than over their product. The
+first component names the instance:
 
 ```ocaml
 module%template Delay = struct
@@ -382,9 +381,9 @@ module D = Delay [@mode portable]        (* Delay__portable *)
 
 ### Synchro
 
-The `synchro` axis (`unsync` — the default — or `sync`) abstracts over
-whether an operation needs synchronisation, usually paired with a
-contention mode:
+The `synchro` axis (`unsync`, the default, or `sync`) abstracts over
+whether an operation needs synchronisation. It is usually paired with
+a contention mode:
 
 ```ocaml
 let%template[@synchro s @ c = (unsync_uncontended, sync_shared)]
@@ -392,17 +391,17 @@ let%template[@synchro s @ c = (unsync_uncontended, sync_shared)]
 (* rd, rd__sync *)
 ```
 
-(Tuples available: `unsync_uncontended`, `sync_shared`,
-`sync_contended`.) This is where Base names such as
-`Hashtbl.iter__sync` and `Hashtbl.fold__sync` come from
-(`Hashtbl.find__shared` is a plain `[@mode shared]` instance). Select
-them inside a template node: `[%template (Hashtbl.iter [@synchro sync])]`.
+The tuples are `unsync_uncontended`, `sync_shared` and
+`sync_contended`. Base names such as `Hashtbl.iter__sync` and
+`Hashtbl.fold__sync` come from this axis (`Hashtbl.find__shared` is a
+plain `[@mode shared]` instance). Select them inside a template node:
+`[%template (Hashtbl.iter [@synchro sync])]`.
 
 ## Common Patterns
 
-Most of the time you only *select* instances that Base/Core define —
+Most code only *selects* instances that Base/Core define:
 `(List.map [@alloc stack])`, `(List.fold [@mode local global])`,
-`Comparable.Make [@mode portable] (T)`; see
+`Comparable.Make [@mode portable] (T)`. See
 [SKILL-BASE.md](SKILL-BASE.md).
 
 ### Layout-Polymorphic Float Module
@@ -427,8 +426,7 @@ end = Float [@kind k]
 (* Arith : value arithmetic;  Arith__float64 : float# arithmetic *)
 ```
 
-Continuing with the `open [%template …]` aliases above — include with
-mangling:
+With the `open [%template …]` aliases above, include with mangling:
 
 ```ocaml
 include%template[@kind k = (value, float64)] struct
@@ -461,7 +459,7 @@ let b = process__float64 #1.0 #2.0
 ### Recursive Functions
 
 `let%template rec` expands to one `let rec … and …` group across all
-instances, which the compiler optimises poorly. Prefer an inner
+instances, which the compiler optimises poorly. Use an inner
 `let rec`:
 
 ```ocaml
@@ -477,7 +475,7 @@ let%template map t ~f =
 
 ### Type and Module Substitutions
 
-Destructive substitutions can be templated; the mangled names stay
+Destructive substitutions can be templated. The mangled names stay
 visible after the `[%%template: …]` block:
 
 ```ocaml
@@ -501,28 +499,28 @@ end
 ## Debugging
 
 - `dune describe pp path/to/file.ml` shows what templates expand to.
-- If unsure of mangling, test with explicit instantiation:
+- To check a mangled name, instantiate explicitly:
   `let test = (some_function [@kind float64] [@mode local])`
   (= `some_function__float64__local`). If it compiles, the instance
   exists.
 - **Effect syntax under a ppx**: `match … with effect E, k -> …`
-  (OCaml 5.3+ syntax) currently **fails in any file preprocessed by a
-  ppx**, including `ppx_template`: `Error: migration error: effect
+  (OCaml 5.3+ syntax) **fails in any file preprocessed by a ppx**,
+  including `ppx_template`: `Error: migration error: effect
   patterns is not supported before OCaml 5.02`. Keep effect handlers
   in a file without `(preprocess …)`, or use the `Effect.Deep`
   function API.
 
 ## Limitations
 
-- All instances are generated eagerly, used or not (no SFINAE), so
-  code size increases with the number of instances. Expansion is at
-  compile time — no runtime overhead — and each instance is fully
-  optimized independently.
-- No dependent types - can't compute kinds from values
+- Every instance is generated, used or not (no SFINAE, substitution
+  failure is not an error), so code size grows with the number of
+  instances. Expansion happens at compile time, with no runtime cost,
+  and each instance is optimised on its own.
+- No dependent types: kinds cannot be computed from values.
 - Right-nested kind products written directly are flattened:
   `value & (value & value)` is treated as `value & value & value`
   (`f__'value_value_value'`)
 
-See also: [SKILL-MODES.md](SKILL-MODES.md) for mode details,
-[SKILL-KINDS.md](SKILL-KINDS.md) for kind details,
+See [SKILL-MODES.md](SKILL-MODES.md) for modes,
+[SKILL-KINDS.md](SKILL-KINDS.md) for kinds and
 [SKILL-BASE.md](SKILL-BASE.md) for the instances Base provides.

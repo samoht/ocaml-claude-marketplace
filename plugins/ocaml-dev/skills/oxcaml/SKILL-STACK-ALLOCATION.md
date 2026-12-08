@@ -3,29 +3,29 @@ name: oxcaml-stack-allocation
 description: "OxCaml stack allocation patterns using local_, stack_, and exclave_ for GC-free value allocation"
 ---
 
-# OxCaml Stack Allocation: Detailed Guide
+# OxCaml Stack Allocation
 
-Stack-allocated values avoid GC overhead but cannot escape their
-defining scope.
+Stack-allocated values cost the garbage collector (GC) nothing but
+cannot escape their defining scope.
 
-- **Global** values live on the heap and can be stored anywhere,
-  returned from functions, and live indefinitely.
+- **Global** values live on the heap. They can be stored anywhere and
+  returned from functions, and they live indefinitely.
 - **Local** values live on the stack and must not escape their
   defining scope.
 
 ## The Region Model
 
-Local allocations do **not** go on the OS call stack: they live on a
-separate, dynamically-grown local stack laid out like the minor heap.
-Each function call opens a *region* on it; local values
+Local allocations do **not** go on the OS call stack. They live on a
+separate local stack that grows dynamically and is laid out like the
+minor heap. Each function call opens a *region* on it. Local values
 (`local_`/`stack_`) are allocated in the current region and freed when
 it ends. After `exclave_`, allocations go in the *caller's* region.
 
-Because the local stack grows dynamically (it is not the ~8MB OS
-thread stack), large local allocations won't crash — but they hold
-memory for the whole region and forgo the minor heap's locality
-benefits. Prefer the heap for very large or long-lived data (dubious:
-a million `stack_` cons cells built via `make_list` below).
+The local stack is not the ~8MB OS thread stack, so large local
+allocations do not crash. They do hold memory for the whole region and
+lose the minor heap's locality. Use the heap for very large or
+long-lived data (a million `stack_` cons cells built with `make_list`
+below is a bad fit).
 
 ---
 
@@ -58,24 +58,24 @@ let process (data @ local) =
 let _ = process [| 1; 2 |]   (* a global argument is accepted too (subtyping) *)
 ```
 
-A `@ local` parameter may be stack-allocated: it cannot be stored
-globally, and it cannot be passed to functions that don't accept local
-arguments. Stdlib's `Array.fold_left`, `List.iter`, `List.length`, …
-take global values; write a loop or a local-accepting helper (e.g.
-`sum_local` below), or use Base's local-aware functions.
+A `@ local` parameter may be stack-allocated. It cannot be stored
+globally or passed to a function that does not accept local arguments.
+Stdlib's `Array.fold_left`, `List.iter`, `List.length` and the like
+take global values. Write a loop or a local-accepting helper (e.g. `sum_local`
+below), or use Base's local-aware functions.
 
-A local *argument* may not be passed to a tail call (the region would
-be closed before the callee runs): write `f local_arg [@nontail]`.
+A local *argument* cannot be passed to a tail call, because the region
+closes before the callee runs. Write `f local_arg [@nontail]`.
 
 ---
 
 ## Returning Local Values: `exclave_`
 
 `exclave_`:
-1. Ends the current function's region early
-2. Evaluates its body in the *caller's* region, so allocations made
-   there (`stack_ …`) can be returned
-3. Must be at tail position
+1. ends the current function's region early;
+2. evaluates its body in the *caller's* region, so allocations made
+   there (`stack_ …`) can be returned;
+3. must be in tail position.
 
 ```ocaml
 let make_pair x y = exclave_ stack_ (x, y)
@@ -100,15 +100,14 @@ let use () =
   fst p + snd p
 ```
 
-Use this for e.g. temporary pairs for multiple returns
+Use it for temporary pairs that return several values
 (`let divmod a b = exclave_ stack_ (a / b, a mod b)`).
 
 ### Local-Returning Tail Calls Need `exclave_`
 
-Calling a local-returning function in tail position **requires**
-`exclave_`, even when the result mode-crosses (e.g. is an `int`). The
-usual trap is `fst`/`snd` (`[@local_opt]` primitives) on a local
-tuple:
+A local-returning call in tail position **requires** `exclave_`, even
+when the result mode-crosses (e.g. is an `int`). The usual trap is
+`fst`/`snd` (`[@local_opt]` primitives) on a local tuple:
 
 ```ocaml
 let g (p : (int * int) @ local) = fst p
@@ -129,7 +128,7 @@ value, `fst p + snd p` (the tail call is `+`).
 
 ## Mutable State: Refs, `let mutable`, Loops
 
-References can be stack-allocated for mutable accumulators:
+A ref used as a mutable accumulator can be stack-allocated:
 
 ```ocaml
 let sum_array arr =
@@ -140,17 +139,17 @@ let sum_array arr =
   !total  (* Return the int, not the ref *)
 ```
 
-- **Refs (and mutable fields, and arrays) may themselves be local, but
-  their *contents* must be `global`** — `acc := stack_ (...)` is a
-  mode error, even if the ref is local.
-- `let mutable` variables *can* hold local values, but only values
-  from the variable's own region. **A `for`/`while` body is its own
+- **Refs, mutable fields and arrays may be local, but their *contents*
+  must be `global`.** `acc := stack_ (...)` is a mode error, even if
+  the ref is local.
+- A `let mutable` variable *can* hold a local value, but only one from
+  the variable's own region. **A `for`/`while` body is its own
   region**, so `acc <- stack_ (…)` inside a loop body is rejected. In
-  loops, track state in scalars (or one unboxed pair:
-  `let mutable best = #(0, arr.(0))`); a `stack_` tuple assigned
-  inside the loop body would not outlive the body's region.
-- To accumulate local data across iterations, use recursion with a
-  local accumulator:
+  loops, keep state in scalars (or one unboxed pair:
+  `let mutable best = #(0, arr.(0))`). A `stack_` tuple assigned in
+  the loop body would not outlive the body's region.
+- To accumulate local data across iterations, recurse with a local
+  accumulator:
 
 ```ocaml
 let rec sum_local acc (l @ local) =
@@ -207,7 +206,7 @@ let make_point x y = exclave_
            y = Stdlib_upstream_compatible.Float_u.of_float y }
 ```
 
-Closures capturing local data are themselves local:
+A closure that captures local data is itself local:
 
 ```ocaml
 let with_counter f =
@@ -230,19 +229,19 @@ let with_counter f =
   (`let local_ x = (1, 2) in global_list := x :: !global_list`):
   "This value is local but is expected to be global". Fix: allocate
   `x` globally (drop `local_`), copy to the heap, or restructure.
-- **`exclave_` not at tail**
+- **`exclave_` not in tail position**
   (`let y = exclave_ stack_ (x, x) in fst y`): "Exclave expression
   should only be in tail position of the current region." Fix: make
   `exclave_` the tail of the function (`let good x = exclave_
   stack_ (x, x)`) and destructure in the caller with
-  `let (a, _) = p in a` — not `fst p` in tail position (see the
+  `let (a, _) = p in a`, not `fst p` in tail position (see the
   tail-call rule above).
 - **Returning a closure that captures a local**
   (`let local_ x = ref 0 in let f () = !x in f`): "This value is local
   because it closes over the value x …". Fix: use `let mutable`
-  (mutable variables don't create closures; e.g.
+  (mutable variables create no closure; e.g.
   `let mutable x = 0 in for i = 1 to 10 do x <- x + i done; x`) or
-  ensure the closure is also local.
+  keep the closure local too.
 - **Storing a local value in a ref or mutable field**
   (`let local_ acc = ref [] in acc := stack_ (1 :: !acc)`): "This
   value is local because it is stack_-allocated. However, the
@@ -259,12 +258,12 @@ let with_counter f =
 
 ## When to Use
 
-- **Use for**: short-lived intermediate values, accumulators in loops,
-  temporary pairs/tuples for multiple returns, processing pipelines
-  where data flows through.
+- **Use for**: short-lived intermediate values, loop accumulators,
+  temporary tuples for multiple returns, and pipelines that pass data
+  through.
 - **Avoid for**: values stored in long-lived data structures, values
-  returned from deeply nested call chains, very large allocations
-  (held for the whole region), values shared across threads.
+  returned through deep call chains, very large allocations (held for
+  the whole region), and values shared across threads.
 
 ## With Other Features
 
@@ -279,9 +278,8 @@ let[@zero_alloc] process x y =
 ```
 
 - **Comprehensions**: list comprehensions build their *intermediate*
-  structures on the local stack for efficiency, but the resulting list
-  is always **global** (heap-allocated) — you cannot get a local list
-  out of a comprehension.
+  structures on the local stack, but the result is always **global**
+  (heap-allocated). A comprehension cannot return a local list.
 
-See also: [SKILL-MODES.md](SKILL-MODES.md) for the full mode system,
+See [SKILL-MODES.md](SKILL-MODES.md) for the full mode system and
 [SKILL-UNBOXED.md](SKILL-UNBOXED.md) for unboxed types.

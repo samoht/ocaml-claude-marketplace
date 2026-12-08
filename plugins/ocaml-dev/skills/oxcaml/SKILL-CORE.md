@@ -6,24 +6,24 @@ description: "OxCaml Core library extensions including Bigstring, Time_ns, Core_
 # OxCaml Core Library Extensions
 
 For `core` / `core_unix` `v0.18~preview.133.03+642` (OxCaml
-5.4.0-ox9). Signatures are shown module-qualified (`val
-Bigstring.length : ...`) as documentation shorthand — they are not
-compilable `val` items. If a call fails to typecheck, check the `.mli`
-under `$(opam var lib)/core/`.
+5.4.0-ox9). Signatures are written module-qualified (`val
+Bigstring.length : ...`) as shorthand; they are not compilable `val`
+items. If a call fails to typecheck, read the `.mli` under
+`$(opam var lib)/core/`.
 
-**How Core exposes modes.** Unlike Base's collections, most Core I/O
-functions do *not* come in `__local` variants. Instead the ordinary
-function is annotated to **accept** local (and often `read`/`shared`)
-arguments, e.g. `Bigstring.get_int32_le : t @ local read -> pos:int ->
-int`. Stack-allocated *results* use the `__stack` suffix
-(`(f [@alloc stack])`), as in Base — see
-[SKILL-BASE.md](SKILL-BASE.md) for the naming convention.
+**How Core exposes modes.** Most Core I/O functions have *no* `__local`
+variant, unlike Base's collections. The ordinary function **accepts**
+local (often also `read`/`shared`) arguments, e.g.
+`Bigstring.get_int32_le : t @ local read -> pos:int -> int`.
+Stack-allocated *results* use the `__stack` suffix
+(`(f [@alloc stack])`), as in Base. The naming convention is in
+[SKILL-BASE.md](SKILL-BASE.md).
 
 ## Channels, Command, Core_unix
 
-`In_channel`/`Out_channel` have no mode variants; buffers passed to
-them must be global (reuse one heap buffer across iterations). For a
-stack-allocated buffer, read through `Core_unix.read` instead.
+`In_channel`/`Out_channel` have no mode variants. A buffer passed to
+them must be global: reuse one heap buffer across iterations. For a
+stack-allocated buffer, read with `Core_unix.read`.
 
 `Filename_unix` and `Command_unix.run` need the dune libraries
 `core_unix.filename_unix` and `core_unix.command_unix`. Inside a
@@ -32,8 +32,8 @@ stack-allocated buffer, read through `Core_unix.read` instead.
 in output_results processed [@nontail]` (`output_results` must accept
 its argument `@ local`).
 
-The ordinary `Core_unix` syscall wrappers accept **local buffers**
-directly — there are no `read__local`/`recv__local` variants:
+The ordinary `Core_unix` syscall wrappers accept **local buffers**.
+There are no `read__local`/`recv__local` variants:
 
 ```ocaml
 val Core_unix.read
@@ -50,7 +50,7 @@ val Core_unix.recvfrom
 val Core_unix.stat : string -> stats
 ```
 
-So a read loop can use a stack-allocated buffer:
+A read loop can use a stack-allocated buffer:
 
 ```ocaml
 open Core
@@ -63,8 +63,8 @@ let read_fd fd =
 
 ## Bigstring
 
-Nearly every accessor takes the bigstring `@ local read` (setters
-`@ local`), so they work on local, shared and read-only views.
+Almost every accessor takes the bigstring `@ local read` (setters
+`@ local`), so it works on local, shared and read-only views.
 
 ```ocaml
 module Bigstring : sig
@@ -85,12 +85,12 @@ module Bigstring : sig
 end
 ```
 
-The data always lives in C-heap memory; only the OCaml wrapper can be
-local. Compared with `Bytes`: C heap rather than OCaml heap (avoids GC
-pressure), size limited by the system rather than ~16MB (32-bit), can
-wrap mmap'd memory; both have fast optimized access primitives and
-`int`-returning multi-byte getters (no boxing); only `Bytes` can be
-created local (`Bytes.create_local`).
+The data always lives in C-heap memory. Only the OCaml wrapper can be
+local. Unlike `Bytes`, a bigstring lives outside the OCaml heap, so it
+puts no pressure on the garbage collector (GC). Its size is limited by
+the system rather than ~16MB (32-bit), and it can wrap mmap'd memory.
+Both have fast access primitives and `int`-returning multi-byte getters
+(no boxing). Only `Bytes` can be created local (`Bytes.create_local`).
 
 ### Access
 
@@ -118,9 +118,9 @@ val set_int64_le : t @ local -> pos:int -> int -> unit
 val set_int64_t_le : t @ local -> pos:int -> Int64.t @ local -> unit
 ```
 
-There are **no `*_unboxed` accessors**. For zero-allocation parsing,
-use the `int`-returning getters above (an `int` is unboxed already;
-they satisfy `[@zero_alloc]`):
+There are **no `*_unboxed` accessors**. To parse without allocating,
+use the `int`-returning getters above. An `int` is already unboxed, and
+they satisfy `[@zero_alloc]`:
 
 ```ocaml
 open Core
@@ -136,8 +136,8 @@ let[@zero_alloc] parse_header (bigstring @ local) ~pos : header =
   #{ magic; version; length; timestamp }  (* unboxed record *)
 ```
 
-If you need a full-width unboxed value, read into a local box and
-unbox it (`Int64_u`/`Int32_u` come from the `unboxed` package):
+For a full-width unboxed value, read into a local box and unbox it
+(`Int64_u`/`Int32_u` come from the `unboxed` package):
 
 ```ocaml
 open Core
@@ -181,8 +181,8 @@ val Local.get_string : t @ local read -> pos:int -> len:int -> string @ local
 val find : ?pos:int -> ?len:int -> char -> t @ local read -> int option
 ```
 
-There are no `iter`/`fold` closures over bigstrings; write an index
-loop with `Bigstring.get`.
+There is no `iter`/`fold` over bigstrings. Write an index loop with
+`Bigstring.get`.
 
 ```ocaml
 open Core
@@ -197,10 +197,10 @@ let find_field bigstring ~field_pos ~field_len =
 
 ### I/O (`Bigstring_unix`)
 
-Channel and file-descriptor I/O on bigstrings lives in
+Channel and file-descriptor I/O on bigstrings is in
 **`Bigstring_unix`** (dune library `core_unix.bigstring_unix`), not in
-`In_channel`/`Out_channel`/`Core.Bigstring`. All take the bigstring
-`@ local` (writes: `@ local shared`):
+`In_channel`/`Out_channel`/`Core.Bigstring`. Every function takes the
+bigstring `@ local` (writes: `@ local shared`):
 
 ```ocaml
 (* Read directly into a bigstring - no copy *)
@@ -222,9 +222,9 @@ val Bigstring_unix.write
 
 ## Time Without Allocation
 
-`Time_ns.t` and `Time_ns.Span.t` are `immediate64` (an `Int63`: unboxed
-on 64-bit targets), so the core operations are already allocation-free
-and annotated as such — there is no separate unboxed time type.
+`Time_ns.t` and `Time_ns.Span.t` are `immediate64` (an `Int63`, unboxed
+on 64-bit targets). The core operations already allocate nothing and
+are annotated so (below). There is no separate unboxed time type.
 
 ```ocaml
 val Time_ns.now : unit -> t                              (* [@@zero_alloc] *)
@@ -248,8 +248,8 @@ val Time_ns.Span.scale_u : t -> float# -> t              (* [@@zero_alloc] *)
 
 ## Bin_prot, Sexp, Or_error
 
-Binary protocol serialization of **local values**: the primitive
-writers/readers have `__local` instances, and the deriver generates
+To serialise **local values** with Bin_prot, use the `__local`
+instances of the primitive writers and readers. The deriver generates
 them on request:
 
 ```ocaml
@@ -268,8 +268,8 @@ let w : int Bin_prot.Write.writer__local = Bin_prot.Write.bin_write_int__local
 `Bigstring.write_bin_prot_known_size__local` writes a local value with
 such a writer.
 
-Stack-allocated sexp output (parsing with `Sexp.of_string` always
-produces a heap value):
+Sexp output can be stack-allocated. Parsing with `Sexp.of_string`
+always produces a heap value.
 
 ```ocaml
 val Sexp.to_string__stack : t @ local -> string @ local
@@ -279,28 +279,29 @@ val Sexp.to_string_mach__stack : t @ local -> string @ local
 ```
 
 Deriver flags `sexp_of ~stackify` (`sexp_of_t__stack : t @ local ->
-Sexp.t @ local`), `compare ~localize`, `equal ~localize`, `globalize`:
-see "Deriving with Modes" in [SKILL-BASE.md](SKILL-BASE.md).
+Sexp.t @ local`), `compare ~localize`, `equal ~localize` and
+`globalize` are in "Deriving with Modes" in
+[SKILL-BASE.md](SKILL-BASE.md).
 
 `Or_error.map__local` / `bind__local` and the domain-crossing
-`Or_error.Portable` are described in [SKILL-BASE.md](SKILL-BASE.md).
-Errors created with `Or_error.error_s` / `error_string` / `errorf` are
-ordinary heap values: an `Error.t` is a heap value (often lazy), so
-there are no local-message variants.
+`Or_error.Portable` are in [SKILL-BASE.md](SKILL-BASE.md).
+`Or_error.error_s` / `error_string` / `errorf` create ordinary heap
+values: an `Error.t` is a heap value (often lazy), so there are no
+local-message variants.
 
 ## Async
 
 `Async_kernel`'s `Deferred` and `Pipe` have **no mode or
-portability variants** — no `__local`, no `__portable`. Async code is
-single-domain; closures passed to `Deferred.map`, `Pipe.fold`, etc.
-are ordinary global, nonportable functions. Use the capsule/`Portable`
-APIs below (or the `parallel` / `await` packages) for multicore work,
-and `await_in_async` (or `Async_kernel.Ivar.Portable`) to bridge.
+portability variants**: no `__local`, no `__portable`. Async code runs
+on one domain. Closures passed to `Deferred.map`, `Pipe.fold`, etc. are
+ordinary global, nonportable functions. For multicore work use the
+capsule/`Portable` APIs below (or the `parallel` / `await` packages).
+Bridge to Async with `await_in_async` (or `Async_kernel.Ivar.Portable`).
 
 ## Portable Data and Capsules
 
 `Core.Capsule` is `Portable.Capsule` (packages `portable`, `capsule`).
-Capsules let mutable state be shared across domains safely.
+A capsule lets domains share mutable state without data races.
 
 ### Frozen: Build Mutably, Share Read-Only
 
@@ -318,8 +319,8 @@ let lookup i =
   (Array.get [@mode shared]) t i
 ```
 
-The unwrapped value is `shared`, so use the shared-mode instances of
-readers: plain `t.(i)` fails with "This value is shared but is
+The unwrapped value is `shared`, so read it with the shared-mode
+instances. Plain `t.(i)` fails with "This value is shared but is
 expected to be uncontended". For a hash table, create it with
 `(Hashtbl.create [@mode portable]) (module String)` and read it with
 `(Hashtbl.find [@mode shared])`.
@@ -342,36 +343,35 @@ let s x =
     Capsule.Scoped.get s ~f:(fun r -> !r))
 ```
 
-Surface: `Capsule.Access` (`current`, `box`, `unbox`), `Data`
-(`create`, `wrap`, `unwrap`, `both`, `fst`, `snd`, …), `Frozen`,
-`Owned` (`create`, `freeze`, `with_`, …), `Scoped`, `Initial`,
+API: `Capsule.Access` (`current`, `box`, `unbox`), `Data`
+(`create`, `wrap`, `unwrap`, `both`, `fst`, `snd`, etc.), `Frozen`,
+`Owned` (`create`, `freeze`, `with_`, etc.), `Scoped`, `Initial`,
 `Portable_via_contended`. The key/password layer is `Capsule.Prim`.
 
-- The old `*_unique` / `*_once` / `*_local` function variants in
+- The `*_unique` / `*_once` / `*_local` function variants in
   `Capsule.Prim` (`Data.wrap_unique`, `Data.create_once`,
-  `access_local`, `Key.box_aliased`, …) no longer exist; use the
+  `access_local`, `Key.box_aliased`, etc.) no longer exist. Use the
   **mode-templated instances**: `wrap_unique` is
   `(Capsule.Prim.Data.wrap [@mode unique])`, `wrap_once_unique` is
   `(… wrap [@mode once unique])`, and local variants are e.g.
   `(Capsule.Data.unwrap [@mode local])`.
 - `Capsule.Prim.Key.box` / `unbox` have **no unsuffixed instance**
-  (`Unbound value Capsule.Prim.Key.box`): every instance names both
-  modes, so ask with `.explicit` —
+  (`Unbound value Capsule.Prim.Key.box`). Every instance names both
+  modes, so select one with `.explicit`:
   `(Capsule.Prim.Key.box [@mode.explicit global unique])` (the old
   `Key.box`) or `[@mode.explicit global aliased]` (the old
   `Key.box_aliased`); `local` variants also exist.
 - `Capsule.Blocking_sync` (mutexes/condition variables) is
-  alert-deprecated in favour of the synchronisation primitives in the
-  `await` package; its `Mutex.with_lock` callbacks also need to be
-  `unyielding`.
+  alert-deprecated. Use the synchronisation primitives of the `await`
+  package. Its `Mutex.with_lock` callbacks must also be `unyielding`.
 - `Capsule.create` does not exist; use `Capsule.Prim.create`,
   `Capsule.Frozen.create`, `Capsule.Owned.create` or
   `Capsule.Scoped.with_`.
 
 ## Spawning Domains, `parallel`, `await`
 
-`Domain.spawn` carries alerts; the supported low-level entry point is
-`Multicore` (module of the compiler's `threads` library), with
+`Domain.spawn` carries alerts. The supported low-level entry point is
+`Multicore` (a module of the compiler's `threads` library), with
 `Portable.Atomic` for shared counters:
 
 ```ocaml
@@ -399,8 +399,8 @@ let () =
 ```
 
 For structured parallelism use the `parallel` package
-(`Parallel.fork_join2`, run under `Parallel_scheduler.with_parallel`);
-for locks use `await`. Both are separate opam packages at
+(`Parallel.fork_join2`, run under `Parallel_scheduler.with_parallel`).
+For locks use `await`. Both are separate opam packages at
 `v0.18~preview.133.03+642` (requiring `oxcaml-compiler >=
 5.4.0-ox9`):
 
@@ -421,11 +421,11 @@ let fib_parallel n =
   Parallel_scheduler.with_parallel (fun parallel -> fib parallel n)
 ```
 
-Mutex-protected shared state lives in `Await.Capsule` (there is no
-`Await.Mutex`): `Await.Capsule.Sync.With_mutex` pairs a value in its
-own capsule with a mutex, and `Await.Capsule.Sync.Mutex` is the bare
-lock (`create ()`, `with_lock`). Every operation takes a `Sync.t`
-capability — `Parallel.sync par` inside the scheduler,
+Mutex-protected shared state is in `Await.Capsule`; there is no
+`Await.Mutex`. `Await.Capsule.Sync.With_mutex` pairs a value in its own
+capsule with a mutex. `Await.Capsule.Sync.Mutex` is the bare lock
+(`create ()`, `with_lock`). Every operation takes a `Sync.t`
+capability: `Parallel.sync par` inside the scheduler,
 `Await.Sync.blocking` outside one:
 
 ```ocaml
@@ -457,9 +457,9 @@ The lower-level key-based mutexes are `Await.Sync.Mutex` and
 ## Gotchas
 
 - **Unboxed number types** are `int32_u` / `int64_u` / `nativeint_u` /
-  `float32_u` (the `int32#`… spellings no longer exist; `float#` is
-  unchanged). `[@@deriving sexp_of]` on a field written as bare
-  `int64_u` fails (`Unbound value sexp_of_int64_u`) — write the field
+  `float32_u`. The `int32#`-style spellings no longer exist; `float#` is
+  unchanged. `[@@deriving sexp_of]` on a field written as bare
+  `int64_u` fails (`Unbound value sexp_of_int64_u`). Write the field
   type as `Int64_u.t` (package `unboxed`).
 - `Int32_u.to_int` / `Int64_u.to_int` return `int option`; use
   `to_int_exn` or `to_int_trunc`.
@@ -468,7 +468,7 @@ The lower-level key-based mutexes are `Await.Sync.Mutex` and
   patterns is not supported before OCaml 5.02`). Keep handlers in a
   ppx-free file or use `Effect.Deep.try_with`.
 - Portable functor instances (`Comparable.Make [@mode portable]`) and
-  the unboxed-number modules: see [SKILL-BASE.md](SKILL-BASE.md).
+  the unboxed-number modules are in [SKILL-BASE.md](SKILL-BASE.md).
 
-See also: [SKILL-BASE.md](SKILL-BASE.md) for Base extensions,
-[SKILL-ZERO-ALLOC.md](SKILL-ZERO-ALLOC.md) for allocation-free patterns.
+See [SKILL-BASE.md](SKILL-BASE.md) for Base extensions and
+[SKILL-ZERO-ALLOC.md](SKILL-ZERO-ALLOC.md) for code that does not allocate.

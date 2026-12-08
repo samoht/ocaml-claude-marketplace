@@ -3,13 +3,13 @@ name: oxcaml-comprehensions
 description: "OxCaml list and array comprehension syntax for concise collection building with filters and nested iteration"
 ---
 
-# OxCaml Comprehensions: Detailed Guide
+# OxCaml Comprehensions
 
 Comprehensions build lists, arrays and immutable arrays.
 
-The extension is **Beta** maturity and **not enabled by default**:
-pass `-extension comprehensions` (or `-extension-universe beta`), e.g.
-via dune `(flags (:standard -extension comprehensions))`. Without it:
+The extension is **Beta** and **off by default**. Pass
+`-extension comprehensions` (or `-extension-universe beta`), e.g. with
+dune `(flags (:standard -extension comprehensions))`. Without it:
 
 ```
 Error: The extension "comprehensions" is disabled and cannot be used
@@ -39,24 +39,24 @@ let i1 = [: x for x = 1 to 10 when x mod 2 = 0 :]   (* int iarray *)
 let l5 = [ a + b for (a, b) in [(1,2); (3,4); (5,6)] ]   (* [3; 7; 11] *)
 ```
 
-- **Ranges** are empty if start > stop (`to`) or start < stop
+- A **range** is empty if start > stop (`to`) or start < stop
   (`downto`): `[ x for x = 5 to 3 ]` is `[]`.
 - The source of a `for … in` iterator must be the **same collection
   kind as the comprehension**: lists in `[ … ]`, arrays in `[| … |]`,
   iarrays in `[: … :]`. Mixing them is a type error ("The value a has
   type int array but an expression was expected of type 'a list because
-  it is in a for-in iterator in a list comprehension") — convert first
-  (`Array.to_list`, `Iarray.to_list`, …).
-- The source must also be **global**: iterating over a `local`
-  collection is rejected ("This value is local to the parent region but
-  is expected to be global").
-- **Unboxed types are banned**: the body must have layout `value`, as
-  must the element type of any array you iterate over. So
-  `[| Float_u.of_float x for x in ... |]` is a type error — build
-  `float# array` / `int8# array` values with explicit loops instead.
+  it is in a for-in iterator in a list comprehension"). Convert first
+  (`Array.to_list`, `Iarray.to_list`, etc.).
+- The source must be **global**. Iterating over a `local` collection is
+  rejected ("This value is local to the parent region but is expected
+  to be global").
+- **No unboxed types**: the body must have layout `value`, and so must
+  the element type of any array you iterate over.
+  `[| Float_u.of_float x for x in ... |]` is a type error. Build
+  `float# array` / `int8# array` values with explicit loops.
 - **Partial patterns may raise**: `[ x for Some x in options ]` raises
-  if a `None` is encountered. Filter explicitly instead (see
-  `filter_map` and `somes` under "Common Patterns").
+  on a `None`. Filter explicitly (see `filter_map` and `somes` under
+  "Common Patterns").
 
 ---
 
@@ -86,11 +86,11 @@ scope.
 | Optimization | Standard | Fixed-size array opt |
 
 **Array optimization**: for an array comprehension with a single
-`for ... and ...` clause the compiler pre-allocates the exact-size
+`for ... and ...` clause, the compiler pre-allocates the exact-size
 array (`[| x + y for x = 1 to 1000 and y = 1 to 1000 |]` pre-allocates
-1,000,000 elements). Not optimized: nested `for`
+1,000,000 elements). Nested `for`
 (`for x = 1 to 1000 for y = 1 to 1000` grows the array dynamically)
-and any `when` clause (the size can't be predicted).
+and any `when` clause (unpredictable size) are not optimized.
 
 ## Filter Clauses
 
@@ -106,10 +106,10 @@ let w3 = [ (x, y) for x = 1 to 10 for y = 1 to 3 when y > x ]
 
 ## Evaluation Order
 
-1. Clauses evaluated left to right
-2. `for ... and ...` evaluates all sources before iterating
-3. `when` checked before proceeding to right clauses
-4. Body evaluated for each combination passing all filters
+1. Clauses run left to right.
+2. `for ... and ...` evaluates all sources before iterating.
+3. A `when` is checked before the clauses to its right.
+4. The body runs for each combination that passes all filters.
 
 ---
 
@@ -133,36 +133,36 @@ let indexed items = [| (i, items.(i)) for i = 0 to Array.length items - 1 |]
 (* indexed [|"a"; "b"; "c"; "d"|] = [|(0,"a"); (1,"b"); (2,"c"); (3,"d")|] *)
 ```
 
-Not expressible as comprehensions:
+Comprehensions cannot express:
 
-- **Zip**: `and` produces the Cartesian product, never lockstep
-  pairing. To pair two lists element-wise use `List.combine` /
-  `List.map2` (or index into arrays as in `indexed`).
+- **Zip**: `and` gives the Cartesian product, never lockstep pairing.
+  Pair two lists with `List.combine` / `List.map2` (or index arrays as
+  in `indexed`).
 - **Enumerate**: use `List.mapi (fun i x -> (i, x)) lst`, or index an
   array as in `indexed`.
-- **Take-while / early exit**: comprehensions don't short-circuit (no
-  `break` or `return`), so every element is processed — write a
-  recursive function instead.
+- **Take-while / early exit**: comprehensions do not short-circuit (no
+  `break` or `return`) and process every element. Write a recursive
+  function.
 
 ---
 
-## Performance Tips
+## Performance
 
-1. **Prefer `and` over nested `for`** when iterators are independent — sources
-   are evaluated once and array comprehensions can pre-allocate the exact size
-2. **Put restrictive `when` clauses early** to skip work
-3. **Array comprehensions** are generally faster than list (no cons overhead)
-4. **For very large results**, consider alternative approaches (iterators, sequences)
+1. **Prefer `and` over nested `for`** when iterators are independent:
+   sources are evaluated once and array comprehensions pre-allocate.
+2. **Put restrictive `when` clauses early** to skip work.
+3. **Array comprehensions** are usually faster than list ones (no cons cells).
+4. **For very large results**, use iterators or sequences.
 
 ## Limitations
 
-Beyond the rules above (extension flag, matching global sources, no
+Besides the rules above (extension flag, matching global sources, no
 unboxed types, partial patterns, no early exit):
 
-- The result is always global (heap-allocated) — list comprehensions
-  build intermediates on the local stack internally, but cannot
-  produce a local list
-- Nested comprehensions can be memory-intensive
+- The result is always global (heap-allocated). List comprehensions
+  build intermediates on the local stack, but cannot produce a local
+  list.
+- Nested comprehensions can use a lot of memory.
 
-See also: [SKILL.md](SKILL.md) for quick reference,
-[SKILL-STACK-ALLOCATION.md](SKILL-STACK-ALLOCATION.md) for local list building.
+See [SKILL.md](SKILL.md) for the quick reference and
+[SKILL-STACK-ALLOCATION.md](SKILL-STACK-ALLOCATION.md) for building local lists.

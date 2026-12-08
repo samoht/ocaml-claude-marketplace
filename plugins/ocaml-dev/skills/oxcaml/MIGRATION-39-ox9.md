@@ -5,29 +5,28 @@ How to move a project from `5.2.0minus-39`
 `v0.18~preview.130.106+341`) to `5.4.0-ox9`
 (`oxcaml-compiler.5.4.0-ox9`, libraries `v0.18~preview.133.03+642`).
 
-"Before" snippets compile on minus-39, "after" snippets on ox9; error
-messages are the ox9 compiler's own text. This file covers what you
-have to *do*; for what changed, when and why, see
-[CHANGES-39-ox9.md](CHANGES-39-ox9.md).
+"Before" snippets compile on minus-39, "after" snippets on ox9. Error
+messages are the ox9 compiler's own text. This file says what to *do*.
+[CHANGES-39-ox9.md](CHANGES-39-ox9.md) says what changed, when and why.
 
-## How to use this guide
+## Order of work
 
-1. Switch the toolchain (step 0). It is all-or-nothing: compiler,
-   libraries, ppx and editor tooling move together.
-2. Build. Fix **errors** using the lookup table below — most are
+1. Switch the toolchain (step 0). Compiler, libraries, ppx and editor
+   tooling move together or not at all.
+2. Build. Fix the **errors** with the lookup table below. Most fixes are
    mechanical.
 3. Triage the new **warnings and alerts** (step 9). They do not fail a
    default `dune build`; the warnings do fail `-warn-error +a` builds.
-4. Check the **silent behaviour changes** (step 14) — these compile
+4. Check the **silent behaviour changes** (step 14). They compile
    cleanly and differ at runtime or in tool output.
 5. Re-promote expect tests last (step 13).
 
-### Error message → fix
+### From error message to fix
 
 | ox9 says | Go to |
 |----------|-------|
 | `The type int64 has no unboxed version. Hint: Did you mean int64_u?` (also `int32`, `nativeint`, `float32`, `Int64.t`) | [1](#1-rename-the-unboxed-number-types) |
-| `Unbound value sexp_of_int64_u` (or `compare_int64_u`, and other deriver-generated names ending in `_int64_u`, `_int32_u`, …) | [1](#1-rename-the-unboxed-number-types), deriving note |
+| `Unbound value sexp_of_int64_u` (or `compare_int64_u`, and other deriver-generated names ending in `_int64_u`, `_int32_u`, etc.) | [1](#1-rename-the-unboxed-number-types), deriving note |
 | `Syntax error` pointing at an identifier named `effect` | [2](#2-effect-is-a-keyword) |
 | `This construct requires the beta version of the extension "layouts", which is disabled and cannot be used` | [3](#3-fields-of-kind-any) |
 | `All arguments of the constructor A are void, so it must be annotated with [@immediate_all_void_constructor].` | [4](#4-all-void-constructors) |
@@ -58,21 +57,21 @@ opam install dune base core ppx_jane ocamlformat merlin ocaml-lsp-server
 ```
 
 - **ox9 is on the default (`main`) branch of the OxCaml opam
-  repository**, so the `ox` remote used for minus-39 is the right
-  one; `opam update` makes ox9 visible in it (`--repos ox=…` is
-  accepted whether or not `ox` is already configured with that URL).
-  `oxcaml-compiler` without a version also selects ox9 at the time of
-  writing. Building the compiler takes roughly ten minutes on a fast
-  machine (it bootstraps OCaml 5.4.0, dune and menhir first).
+  repository**, so keep the `ox` remote used for minus-39 and run
+  `opam update` to see ox9 (`--repos ox=…` is accepted whether or not
+  `ox` is already configured with that URL). `oxcaml-compiler` without
+  a version also selects ox9 at the time of writing. The compiler takes
+  roughly ten minutes to build on a fast machine (it bootstraps OCaml
+  5.4.0, dune and menhir first).
 - **Libraries and compiler are locked together.** Every
   `v0.18~preview.133.03+642` package declares
   `conflicts: "oxcaml-compiler" {< "5.4.0-ox9"}`, and the
   `130.106+341` packages declare
   `conflicts: "oxcaml-compiler" {!= "5.2.0minus39"}`.
-- **Nothing binary carries over.** Magic numbers went 578 → 586
-  (`Caml1999I586`), so every `.cmi`/`.cmx`/`.cma`, every ppx driver
-  and every tool must be rebuilt in the new switch. `dune clean` any
-  workspace built with the old switch.
+- **Nothing binary carries over.** Magic numbers went from 578 to 586
+  (`Caml1999I586`). Rebuild every `.cmi`/`.cmx`/`.cma`, every ppx driver
+  and every tool in the new switch, and `dune clean` any workspace built
+  with the old one.
 - **Tooling versions that match ox9**: `ppxlib 0.39.0+ox` (was
   `0.33.0+ox2`), `merlin 5.6.1-504+ox`, `ocaml-lsp-server 1.24.0+ox`,
   `ocamlformat 0.29.0+ox`, `utop 2.16.0+ox3`, upstream `dune 3.24.2`.
@@ -90,19 +89,19 @@ opam install dune base core ppx_jane ocamlformat merlin ocaml-lsp-server
     `val poly_` in signatures. Keep those in files excluded from
     formatting.
 - **There is no odoc for ox9.** The only odoc an OxCaml switch
-  accepts is the patched `odoc.3.2.0+ox2`, which is restricted to
+  accepts is the patched `odoc.3.2.0+ox2`. It is restricted to
   minus-39 (`conflicts: "oxcaml-compiler" {… >= "5.2.0minus40"}`) and
-  whose source does not compile against the ox9 `compiler-libs`.
+  its source does not compile against the ox9 `compiler-libs`.
   `opam install odoc` reports `No agreement on the version of
   oxcaml-compiler`, and `dune build @doc` fails with `Program odoc not
-  found` (its `opam install odoc` hint cannot be followed). If you
-  publish API docs, keep building them on the minus-39 switch until a
-  5.4 odoc is released.
-- **`ocaml_simd` on arm64** needs a one-line workaround to install —
-  see [step 10](#10-simd).
+  found` (its `opam install odoc` hint cannot be followed). Build
+  published API docs on the minus-39 switch until a 5.4 odoc is
+  released.
+- **`ocaml_simd` on arm64** needs a one-line workaround to install. See
+  [step 10](#10-simd).
 - **Version checks.** `ocamlopt -version` prints `5.4.0+ox` for every
   ox release (it was `5.2.0+ox`); the exact release is
-  `opam var oxcaml-compiler:release` → `5.4.0-ox9`. In C,
+  `opam var oxcaml-compiler:release`, which prints `5.4.0-ox9`. In C,
   `OCAML_VERSION` is `50400` (was `50200`). Fix any script, dune
   `enabled_if`, or `%{ocaml_version}` test that matches on `5.2`.
 
@@ -125,24 +124,24 @@ type t = { a : int64#; b : int32#; c : nativeint#; d : float32# }
 external add : int64# -> int64# -> int64# = "%int64#_add"
 ```
 
-After (ox9 only — `int64_u` is unbound on minus-39):
+After (ox9 only: `int64_u` is unbound on minus-39):
 
 ```ocaml
 type t = { a : int64_u; b : int32_u; c : nativeint_u; d : float32_u }
 external add : int64_u -> int64_u -> int64_u = "%int64#_add"
 ```
 
-**Do not touch** — these are unchanged:
+**Leave these unchanged:**
 
 - literals: `#42L`, `#42l`, `#42n`, `#1.0s`;
 - every other `#` type: `float#`, `int#`, `int8#`, `int16#`, `char#`,
-  `bool#`, `unit#`, SIMD types (`float32x4#`, `int64x2#`, …), unboxed
+  `bool#`, `unit#`, SIMD types (`float32x4#`, `int64x2#`, etc.), unboxed
   tuples `#(a * b)` and unboxed records `r#`;
 - primitive-name **strings**: `"%int64#_add"`,
   `"%caml_bytes_get16_indexed_by_int32#"`.
 
-A rename that respects those rules (type positions only; skips names
-preceded by `%`, `_` or `.`):
+This rename follows those rules. It touches type positions only and
+skips names preceded by `%`, `_` or `.`:
 
 ```sh
 git ls-files '*.ml' '*.mli' | xargs perl -pi -e \
@@ -150,13 +149,13 @@ git ls-files '*.ml' '*.mli' | xargs perl -pi -e \
 git grep -nE '(Int64|Int32|Nativeint)\.t#'    # fix these by hand
 ```
 
-Three follow-ups the rename does not handle:
+The rename leaves three things to fix by hand:
 
 - **Derivers (Jane Street ppx).** Base no longer exports
   `sexp_of_int64_u` & co., so a bare `int64_u` field under
-  `[@@deriving sexp_of]` (or `compare`, `bin_io`, …) fails with
+  `[@@deriving sexp_of]` (or `compare`, `bin_io`, etc.) fails with
   `Unbound value sexp_of_int64_u`. Spell such fields with the module
-  type — `Int64_u.t`, or `I64.t`, after `open Unboxed` (the `unboxed`
+  type: `Int64_u.t`, or `I64.t`, after `open Unboxed` (the `unboxed`
   library; `Base` itself has no `Int64_u`). This form also compiles
   on minus-39:
 
@@ -199,7 +198,7 @@ type r = { effect : int }
 
 Rename the identifier (`eff`, `effect_`), including record fields and
 labels at every use site. If you cannot rename yet, restore the old
-keyword set per-library — this compiles the snippet above unchanged:
+keyword set per library. This compiles the snippet above unchanged:
 
 ```
 (library (name foo) (flags (:standard -keywords 5.2)))
@@ -266,12 +265,11 @@ let g3 (p : (int * int) @ local) = fst p [@nontail]      (* returns int *)
 let g4 (p : (int * int) @ local) = exclave_ fst p        (* returns int @ local *)
 ```
 
-`g1`–`g3` give the function an ordinary global result. `exclave_`
+`g1` to `g3` give the function an ordinary global result. `exclave_`
 keeps the minus-39 behaviour (local-returning) and pushes the
-obligation onto every caller — use it only when that is what you
-want. Not affected: field projection and pattern matching on a local
-value, `!r`, and expressions like `fst p + snd p` (the tail call there
-is `+`).
+obligation onto every caller; use it only when you want that. Not
+affected: field projection and pattern matching on a local value, `!r`,
+and expressions like `fst p + snd p` (the tail call there is `+`).
 
 ## 6. Atomic fields
 
@@ -291,10 +289,10 @@ let bump t = { t with x = t.x; y = 2 }
 ```
 
 **Layout.** `{ mutable f : float# [@atomic] }` compiled on minus-39
-and is now `Atomic record fields must have layout value.` — it was
-never sound; box the field or drop `[@atomic]`. (The reverse got
-easier: an atomic `value` field next to unboxed fields, an error on
-minus-39, is accepted on ox9.)
+and is now `Atomic record fields must have layout value.` It was never
+sound. Box the field or drop `[@atomic]`. (The reverse got easier: an
+atomic `value` field next to unboxed fields, an error on minus-39, is
+accepted on ox9.)
 
 **Polymorphic fields.** For a field `c : 'a. 'a option`,
 `[%atomic.loc r.c]` and a mutable block index `(.c)` compiled on
@@ -347,7 +345,7 @@ warnings); the warnings do fail `-warn-error +a`, the alert does not.
 
 | Warning | Fires on | Fix |
 |---------|----------|-----|
-| 181 `imprecise-kind-annotation` (new, on) | `type ('a : any) w = 'a list` — annotation weaker than what is inferred | write the inferred kind: `('a : value_or_null)`; for array elements `('a : any mod separable)` |
+| 181 `imprecise-kind-annotation` (new, on) | `type ('a : any) w = 'a list`: annotation weaker than what is inferred | write the inferred kind: `('a : value_or_null)`; for array elements `('a : any mod separable)` |
 | 183 `redundant-kind-modifier` (now on) | `type t : value maybe_separable` | delete the modifier |
 | 184 `ignored-kind-modifier` (now on) | `type t : float64 non_null` | delete the modifier |
 | 211 `redundant-modifier` (renamed from `mod-by-top`, widened) | `value mod global aliased` (implied), `value mod local` (default) | delete the redundant modifier |
@@ -376,15 +374,14 @@ type t4 : value
 type r = { mutable x : int }
 ```
 
-**Stale warning names are a trap.** `-w -mod-by-top` /
+**Replace stale warning names.** `-w -mod-by-top` /
 `[@@@warning "-mod-by-top"]` no longer names a warning: ox9 parses the
 string as single-letter warning classes, toggles unrelated warnings,
 and tells you only through an `ocaml_deprecated_cli` alert. Search
-build files and sources for `mod-by-top` and replace with the number
+build files and sources for `mod-by-top` and replace it with the number
 (`-211`), which works on both compilers. Likewise
-`unnecessarily-partial-tuple-pattern` moved from 189 to 75 — a
-numeric `-189` is silently accepted but no longer silences it; use
-`-75`.
+`unnecessarily-partial-tuple-pattern` moved from 189 to 75. A numeric
+`-189` is silently accepted but no longer silences it; use `-75`.
 
 **`Effect.perform`.** Existing code compiles and runs but prints
 `Alert unsafe_effects: Stdlib.Effect.perform` at each use. Either
@@ -397,7 +394,7 @@ let f () = Effect.perform E
 ```
 
 or move to the token-passing API (`Effect.Safe.perform` with
-`Effect.Deep.Safe.try_with`/`match_with`; ox9 only — see
+`Effect.Deep.Safe.try_with`/`match_with`; ox9 only, see
 [CHANGES-39-ox9.md](CHANGES-39-ox9.md)).
 
 ## 10. SIMD
@@ -417,13 +414,13 @@ or move to the token-passing API (`Effect.Safe.perform` with
 - Signatures that mention `int64#` etc. (`scale:`, BMI/POPCNT
   externals) need the step-1 rename. SIMD type names and primitive
   strings do not change.
-- `ocaml_simd`: its API changed only by the `_u` respelling; like
-  the other libraries it requires ox9. See
+- `ocaml_simd`: its API changed only by the `_u` respelling. Like
+  the other libraries, it requires ox9. See
   [SKILL-SIMD.md](SKILL-SIMD.md).
 - **arm64 only:** `opam install ocaml_simd` fails at
   `v0.18~preview.133.03+642` (`sse_stubs.c: fatal error:
-  'simde/x86/sse.h' file not found` — the vendored headers are not on
-  the include path). Install it with
+  'simde/x86/sse.h' file not found`), because the vendored headers are
+  not on the include path. Install it with
 
   ```sh
   CPATH="$(opam var prefix)/.opam-switch/build/ocaml_simd.v0.18~preview.133.03+642/simde" \
@@ -435,22 +432,22 @@ or move to the token-passing API (`Effect.Safe.perform` with
 
 ## 11. Jane Street libraries
 
-`v0.18~preview.130.106+341` → `v0.18~preview.133.03+642`. Breaking
-changes that OxCaml-flavoured code hits:
+From `v0.18~preview.130.106+341` to `v0.18~preview.133.03+642`. The breaking
+changes that code using OxCaml features hits:
 
 | minus-39 libraries | ox9 libraries |
 |--------------------|---------------|
 | bare `int64#` field under `[@@deriving …]` | `Int64_u.t` (see step 1) |
 | `Hashtbl.choose__local` | `Hashtbl.choose_local` |
 | `Capsule.Prim.Data.wrap_unique ~access x` | `(Capsule.Prim.Data.wrap [@mode unique]) ~access x` |
-| `…wrap_once`, `…wrap_once_unique`, `…unwrap_unique`, `access_local`, … | the base name with a mode instance: `[@mode once]`, `[@mode once unique]`, `[@mode unique]`, `(access [@mode local])`, … |
+| `…wrap_once`, `…wrap_once_unique`, `…unwrap_unique`, `access_local`, etc. | the base name with a mode instance: `[@mode once]`, `[@mode once unique]`, `[@mode unique]`, `(access [@mode local])`, etc. |
 | `Capsule.Prim.Key.box k` / `Key.unbox b` | `(Capsule.Prim.Key.box [@mode.explicit global unique]) k` (no unsuffixed instance left) |
 | `Capsule.Prim.Key.box_aliased` / `unbox_aliased` | `(Capsule.Prim.Key.box [@mode.explicit global aliased])` |
 | Capsule `Blocking_sync` callbacks | now also require `@ unyielding` |
-| `Int64_u.Array.get` / `set` / `length` (also `Int32_u.Array`, `Nativeint_u.Array`) | modules removed — `Base.Array.get` / `set` / `length` already accept an `int64_u array`; other functions via a kind instance: `(Array.map [@kind bits64 bits64])`, `(Array.init [@kind bits64])`, `(Array.copy [@kind bits64])` |
-| `Int64_u.Array_index.get a i` (index is an `int64_u`; also `Iarray_index`) | `Unboxed_indexing.Array.Indexed_by_int64.get a i` — new opam package and dune library `unboxed_indexing` |
+| `Int64_u.Array.get` / `set` / `length` (also `Int32_u.Array`, `Nativeint_u.Array`) | modules removed: `Base.Array.get` / `set` / `length` already accept an `int64_u array`; other functions via a kind instance: `(Array.map [@kind bits64 bits64])`, `(Array.init [@kind bits64])`, `(Array.copy [@kind bits64])` |
+| `Int64_u.Array_index.get a i` (index is an `int64_u`; also `Iarray_index`) | `Unboxed_indexing.Array.Indexed_by_int64.get a i`, from the new opam package and dune library `unboxed_indexing` |
 | `Basement.Primitives.box_int64` / `unbox_int64` (and `int32`, `nativeint`) | `Basement.Primitives.Int64_u.box` / `unbox` |
-| `Basement.Stdlib_shim.runtime5 ()` | removed — runtime 4 is gone, so the answer is always `true`; delete the branch |
+| `Basement.Stdlib_shim.runtime5 ()` | removed: runtime 4 is gone, so the answer is always `true`; delete the branch |
 
 The compiler's hint names the mangled form (`Did you mean
 D.wrap__unique?`); prefer the `[@mode …]` instance syntax, which
@@ -464,14 +461,14 @@ In preprocessed files keep using the function API
 the handler in a module without `(preprocess …)`.
 
 For the non-breaking additions (`Or_error.Portable`, `*_or_null`
-accessors, `Stdlib_shim.Dynamic`, …) see the library section of
+accessors, `Stdlib_shim.Dynamic`, etc.) see the library section of
 [CHANGES-39-ox9.md](CHANGES-39-ox9.md) and
 [SKILL-BASE.md](SKILL-BASE.md) / [SKILL-CORE.md](SKILL-CORE.md).
 
 ## 12. Build flags, compiler-libs, C stubs
 
 **compiler-libs.** `compiler-libs.common` was split. Programs using
-typing-level modules (`Path`, `Types`, `Env`, `Typemod`, …) compile
+typing-level modules (`Path`, `Types`, `Env`, `Typemod`, etc.) compile
 but fail to link with `No implementations provided for the following
 modules`. Depend on the new library, which pulls in `common`:
 
@@ -493,7 +490,7 @@ warning-constructor renames, where the `oxcaml_utils` modules went):
 |----------|-----|
 | `-gdwarf-config-max-type-to-shape-depth` | `-type-to-shape-max-depth` |
 | `-flambda2-expert-cont-specialization-budget` | `-flambda2-expert-cont-specialization-threshold` |
-| building the compiler with `--disable-runtime5` | removed — runtime 4 is retired |
+| building the compiler with `--disable-runtime5` | removed: runtime 4 is retired |
 
 **C stubs.**
 
@@ -508,17 +505,17 @@ Guard code that must build against both with
 `#if OCAML_VERSION >= 50400`.
 
 **Upstream checks that can surface new errors**: link-order checking
-for `.cma`/`.cmxa` creation and native linking (5.3);
-signature-avoidance tightening (5.4) — programs that relied on
-silently-created abstract module types can newly fail.
+for `.cma`/`.cmxa` creation and native linking (5.3), and tighter
+signature avoidance (5.4). A program that relied on silently created
+abstract module types can now fail.
 
 ## 13. Expect tests and anything that parses compiler output
 
 Re-promote after everything else builds. What changed in the text:
 
 - **No double quotes around identifiers** in uncoloured output:
-  `This value is "local"` → `This value is local`;
-  `Unbound type constructor "foo"` → `Unbound type constructor foo`.
+  `This value is "local"` becomes `This value is local`, and
+  `Unbound type constructor "foo"` becomes `Unbound type constructor foo`.
 - Many messages were reworded by the OCaml 5.3/5.4 merge (hints are
   indented differently, warning continuation lines are indented).
 - Mode order in printed types changed (`local once unique`, where
@@ -526,7 +523,7 @@ Re-promote after everything else builds. What changed in the text:
 - `int64#` & co. print as `int64_u`.
 
 Scripts that scrape symbols: flat-mangled *data* symbols changed
-shape (`camlFoo__add_4` → `camlFoo__add_0_1`); code symbols did not.
+shape (`camlFoo__add_4` became `camlFoo__add_0_1`); code symbols did not.
 
 ## 14. Silent behaviour changes — audit, nothing fails to compile
 
@@ -536,7 +533,7 @@ shape (`camlFoo__add_4` → `camlFoo__add_0_1`); code symbols did not.
   `[(1,"a")]` on ox9. Matters only when "equal" elements are
   distinguishable.
 - **`Uchar.hash`** returns different values
-  (`Uchar.hash (Uchar.of_int 0x1F600)`: `128512` → `410644354`). Do
+  (`Uchar.hash (Uchar.of_int 0x1F600)`: `128512` became `410644354`). Do
   not reuse persisted hashes or `Hashtbl.Make (Uchar)` tables
   marshalled by the old compiler.
 - **Inferred modes are more permissive.** A parameter closed over at
@@ -551,8 +548,7 @@ shape (`camlFoo__add_4` → `camlFoo__add_0_1`); code symbols did not.
 
 ## Not a migration problem
 
-Things that look alarming in the changelog but cannot break code that
-compiled on minus-39:
+These changelog entries cannot break code that compiled on minus-39:
 
 - *Effect handlers make the enclosing function nonportable and
   stateful.* That is about the new `effect` pattern syntax, which
@@ -562,7 +558,7 @@ compiled on minus-39:
 - *`-frametables-in-rodata` removed.* The flag only existed between
   minus-40 and ox5.
 - *`List.take`/`drop`, `Stdlib.Iarray`, `Dynamic`, `'a box`,
-  unsigned `uint*_u` types, `idx_atomic`, `let poly_`* — all
+  unsigned `uint*_u` types, `idx_atomic`, `let poly_`* are all
   additions. No Stdlib, `Stdlib_stable` or
   `Stdlib_upstream_compatible` value was removed in this window.
 - *Mode names, axes and `@`/`@@` syntax* are unchanged.
@@ -591,7 +587,7 @@ switch to be flipped in one commit.
 - [ ] New `oxcaml-compiler.5.4.0-ox9` switch from the `ox` opam repository;
       libraries at `133.03+642`; `dune clean`; ppx and tools rebuilt.
 - [ ] Version checks accept `5.4.0+ox` / `OCAML_VERSION 50400`.
-- [ ] `int64#`/`int32#`/`nativeint#`/`float32#` → `_u`; `Int64.t#`
+- [ ] `int64#`/`int32#`/`nativeint#`/`float32#` renamed to `_u`; `Int64.t#`
       forms fixed by hand; derived fields use `Int64_u.t`.
 - [ ] No identifier, label or field named `effect` (or
       `-keywords 5.2`).

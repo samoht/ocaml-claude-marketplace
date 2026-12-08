@@ -3,10 +3,10 @@ name: oxcaml-unboxed
 description: "OxCaml unboxed types for heap-free storage including float#, int32_u, int64_u, unboxed records, mixed blocks, and or_null"
 ---
 
-# OxCaml Unboxed Types: Detailed Guide
+# OxCaml Unboxed Types
 
-Unboxed types store values directly, without heap allocation or pointer
-indirection.
+An unboxed type stores its value directly, with no heap allocation and no
+pointer.
 
 ## Built-in Unboxed Types
 
@@ -35,42 +35,42 @@ Error: The type int64 has no unboxed version.
 Hint: Did you mean int64_u?
 ```
 
-- The alias forms `Int64.t#`, `Int32.t#`, `Nativeint.t#` are errors too
-  (with no hint).
+- The aliases `Int64.t#`, `Int32.t#`, `Nativeint.t#` are errors too, with
+  no hint.
 - **Literals are unchanged**: `#42L : int64_u`, `#42l : int32_u`,
   `#42n : nativeint_u`, `#1.0s : float32_u`.
 - **Only those four were renamed.** `float#`, `int#`, `int8#`, `int16#`,
-  `char#`, `bool#`, `unit#`, SIMD types (`int8x16#`…) and record `r#`
-  are still spelled with `#`. There is no `float_u`, `int8_u`, `int_u`
-  or `char_u` *type* (those are module names only).
+  `char#`, `bool#`, `unit#`, SIMD types (`int8x16#` etc.) and record `r#`
+  keep the `#`. There is no `float_u`, `int8_u`, `int_u` or `char_u`
+  *type*; those are module names only.
 - **Library module names are unchanged**; only their `type t` moved:
   `Stdlib_upstream_compatible.{Int32_u,Int64_u,Nativeint_u}.t`,
   `Stdlib_stable.Float32_u.t`. Code that must also build on
-  5.2.0minus-39 (which has no `int64_u`) should name the types through
-  these modules (`Int64_u.t`, …).
+  5.2.0minus-39 (which has no `int64_u`) names the types through these
+  modules (`Int64_u.t` etc.).
 - **`%`-primitive names keep the `#`**: `"%int64#_add"`,
-  `"%array_safe_get_indexed_by_int32#"`. (`"%int64_u_add"` is rejected.)
-- Boxed `int64` etc. are custom blocks, so they are not the true
-  boxed version of the unboxed number: `int64_u box` is **not**
-  `int64` (see [SKILL-KINDS.md](SKILL-KINDS.md)).
+  `"%array_safe_get_indexed_by_int32#"`. `"%int64_u_add"` is rejected.
+- Boxed `int64` etc. are custom blocks, not the true boxed version of the
+  unboxed number: `int64_u box` is **not** `int64` (see
+  [SKILL-KINDS.md](SKILL-KINDS.md)).
 
 ### Unsigned Unboxed Integers
 
 `uint8_u : bits8`, `uint16_u : bits16`, `uint32_u : bits32`,
-`uint64_u : bits64`, `unativeint_u : word` are predefined, opaque types
+`uint64_u : bits64`, `unativeint_u : word` are predefined opaque types,
 distinct from the signed ones (part of the default-on `small_numbers`
 extension). They have **no literals, no operations and no stdlib
-module** — they exist so signedness can be tracked in types (e.g. as
-GADT indices). Convert by reinterpretation:
+module**; they let types track signedness (e.g. as GADT indices).
+Convert by reinterpretation:
 
 ```ocaml
 external to_u8 : int8# -> uint8_u = "%identity"
 external of_u8 : uint8_u -> int8# = "%identity"
 ```
 
-Unsigned arithmetic is done on the *signed* types with the unsigned
-primitives `_unsigned_div` / `_unsigned_mod`, available for every
-integer width, boxed and unboxed:
+Do unsigned arithmetic on the *signed* types with the primitives
+`_unsigned_div` / `_unsigned_mod`, which exist for every integer width,
+boxed and unboxed:
 
 ```ocaml
 external udiv64 : int64_u -> int64_u -> int64_u = "%int64#_unsigned_div"
@@ -94,10 +94,10 @@ let a : float# = Float_u.of_float 3.14
 let b : int32_u = Int32_u.of_int32 42l
 ```
 
-**Literal range**: a decimal literal equal to `max + 1` is an error
-for every width, boxed and unboxed (`128s`, `#2147483648l`,
-`9223372036854775808L`, `4611686018427387904`); it no longer wraps
-silently to the minimum:
+**Literal range**: a decimal literal equal to `max + 1` is an error for
+every width, boxed and unboxed (`128s`, `#2147483648l`,
+`9223372036854775808L`, `4611686018427387904`). It does not wrap to the
+minimum:
 
 ```
 Error: Integer literal exceeds the range of representable integers of type int64_u
@@ -109,14 +109,12 @@ Negative minima (`-#128s`) and hex literals filling the width
 ### `bool#` and `unit#`
 
 - `bool#` has kind `bits8 mod everything`. `#true` / `#false` work in
-  both expressions and patterns. Use it rather than `int8#` as a
-  boolean surrogate — the intent is clearer and the compiler can
-  specialise.
-- `unit#` has kind `void mod everything` and no runtime
-  representation. Typical uses: eliminating a final-continuation
-  argument in generic code; filler in kind products where something is
-  required but carries no information; modelling C-style `void`
-  returns without boxing.
+  expressions and patterns. Use it, not `int8#`, as an unboxed boolean:
+  the intent is clearer and the compiler can specialise.
+- `unit#` has kind `void mod everything` and no runtime representation.
+  Use it to remove a final-continuation argument in generic code, as
+  filler in a kind product where a slot carries no information, or for a
+  C-style `void` return without boxing.
 
 ```ocaml
 let classify (b : bool#) : int =
@@ -147,17 +145,16 @@ let magnitude #{ x; y; z } =                          (* pattern *)
   )
 ```
 
-- No heap allocation for the record itself; records with all unboxed
-  fields are stored flat without indirection.
-- Passed by value (copied) to functions — building
-  `#{ x = …; y = p.#y }` from `p` creates a new record, it does not
-  modify `p`.
-- Cannot be recursive (no self-references).
-- All fields must have a known layout.
+- No heap allocation for the record itself; a record of unboxed fields is
+  stored flat.
+- Passed to functions by value (copied). Building `#{ x = …; y = p.#y }`
+  from `p` creates a new record and leaves `p` unchanged.
+- Cannot be recursive.
+- Every field must have a known layout.
 
-Every boxed record `r` also has an implicit unboxed version `r#`
-(except float records, `[@@unboxed]` and `[@@flatten_floats]` records,
-and records with `[@atomic]` fields).
+Every boxed record `r` also has an implicit unboxed version `r#`, except
+float records, `[@@unboxed]` and `[@@flatten_floats]` records, and records
+with `[@atomic]` fields.
 
 ## Unboxed Tuples
 
@@ -173,8 +170,8 @@ let process : #(float# * float#) -> float# = fun #(a, b) ->
 
 ## Mixed Blocks
 
-Records can mix boxed and unboxed fields; the unboxed fields are
-stored inline in the block (after the header):
+A record can mix boxed and unboxed fields. The unboxed fields are stored
+inline in the block, after the header:
 
 ```ocaml
 type particle = {
@@ -189,17 +186,16 @@ let electron =
 ```
 
 The C-visible layout version is **v6**:
-`Stdlib_upstream_compatible.mixed_block_layout_v6` on the OCaml side;
-C code that asserts on mixed-block layout needs the matching macro
-`Assert_mixed_block_layout_v6`. v6 = all-value/void records are
-uniform blocks, and all-`float64` records are mixed blocks by default.
+`Stdlib_upstream_compatible.mixed_block_layout_v6` on the OCaml side. C
+code that asserts on mixed-block layout needs the matching macro
+`Assert_mixed_block_layout_v6`. In v6, all-value/void records are uniform
+blocks and all-`float64` records are mixed blocks by default.
 
 ### Records Mixing `float` and `float#`
 
-`[@@flatten_floats]` is **optional**. Without it the boxed `float`
-field is stored as a pointer and the record gets an unboxed version;
-with it the `float` fields are stored flat inline and there is no
-`t#`:
+`[@@flatten_floats]` is **optional**. Without it, the boxed `float` field
+is stored as a pointer and the record gets an unboxed version. With it,
+the `float` fields are stored flat inline and there is no `t#`:
 
 ```ocaml
 type t = { f : float; u : float# }        (* f stored as a pointer *)
@@ -211,11 +207,11 @@ type t_flat = { f : float; u : float# } [@@flatten_floats]
    Hint: Records with [@@flatten_floats] don't get unboxed versions. *)
 ```
 
-All-`float64` records (`{ x : float#; y : float# }`) are mixed blocks
-by default; `[@@represent_as_float_array]` restores the old
-float-array representation (errors unless every field is `float64`,
-and such records have no `t#`). Both attributes are part of the
-representation for module inclusion.
+All-`float64` records (`{ x : float#; y : float# }`) are mixed blocks by
+default. `[@@represent_as_float_array]` restores the old float-array
+representation; it is an error unless every field is `float64`, and such
+records have no `t#`. Both attributes are part of the representation for
+module inclusion.
 
 ### `[@atomic]` Fields
 
@@ -226,7 +222,7 @@ let set c = c.n <- 3          (* atomic store *)
 ```
 
 - Atomic fields **must have layout `value`**
-  (`{ mutable f : float# [@atomic] }` → `Error: Atomic record fields
+  (`{ mutable f : float# [@atomic] }` gives `Error: Atomic record fields
   must have layout value.`).
 - Atomic `value` fields **are allowed in mixed blocks**.
 - Records with `[@atomic]` fields get **no unboxed version** (`t#`).
@@ -241,8 +237,8 @@ let set c = c.n <- 3          (* atomic store *)
          of an atomic field, do so explicitly: { t with x = t.x }
   ```
 
-- Block indices to atomic fields have type `idx_atomic` — see
-  "Block Indices" below.
+- Block indices to atomic fields have type `idx_atomic` (see "Block
+  Indices" below).
 
 ### All-Void Constructors
 
@@ -256,8 +252,8 @@ type t =
 
 Without the attribute: `Error: All arguments of the constructor A are
 void, so it must be annotated with [@immediate_all_void_constructor].`
-(Preparation for a representation change from tagged immediate to
-empty block.) Nullary and non-void constructors are unaffected.
+The rule prepares a change of representation from tagged immediate to
+empty block. Nullary and non-void constructors are unaffected.
 
 ### Recursive Values Through Mixed Blocks
 
@@ -272,12 +268,12 @@ let rec r = { a = #(Some r, #4.0) }
 
 ## Block Indices
 
-A block index is a typed pointer *into* a block. A record-field index
-is written `(.field)`; an array-element index has no literal syntax
+A block index is a typed pointer *into* a block. A record-field index is
+written `(.field)`. An array-element index has no literal syntax
 (`Idx_mut.unsafe_create_into_array`). The types are `('base, 'elt) idx_imm`
-(immutable field), `idx_mut` (mutable) and `idx_atomic` (for
-`[@atomic]` fields). All have kind `bits64`.
-Operations live in `Stdlib_stable.{Idx_imm, Idx_mut, Idx_atomic}`.
+(immutable field), `idx_mut` (mutable) and `idx_atomic` (for `[@atomic]`
+fields), all of kind `bits64`. The operations are in
+`Stdlib_stable.{Idx_imm, Idx_mut, Idx_atomic}`.
 
 ```ocaml
 type c = { mutable n : int [@atomic]; name : string }
@@ -287,24 +283,23 @@ let bump c = Stdlib_stable.Idx_atomic.fetch_and_add c i 5
 
 `Idx_atomic` provides `get`, `set`, `exchange`, `compare_and_set`,
 `compare_exchange`, `fetch_and_add`, `add`, `sub`, `logand`, `logor`,
-`logxor`, `incr`, `decr`. Atomic indices work on atomic fields of
-mixed records and can deepen through unboxed records (`(.x.#y)`);
-there are no atomic array indices.
+`logxor`, `incr`, `decr`. Atomic indices work on atomic fields of mixed
+records and can reach into unboxed records (`(.x.#y)`). There are no
+atomic array indices.
 
-Indices are not available into float records (records storing `float`
-flat), `[@@unboxed]` records, `[@@represent_as_float_array]` records
-or `private` records; mutable indices to polymorphic fields are
-forbidden.
+There are no indices into float records (records storing `float` flat),
+`[@@unboxed]` records, `[@@represent_as_float_array]` records or
+`private` records. Mutable indices to polymorphic fields are forbidden.
 
 ---
 
 ## The `or_null` Type
 
-A non-allocating option for **value** types (`Some x` allocates,
-`This x` does not). The argument must be a non-null *value* type —
-despite living in the unboxed-types extension, `float# or_null` and
-other unboxed arguments are **rejected**. It is predefined, with
-constructors `Null` and `This`:
+A non-allocating option for **value** types: `Some x` allocates, `This x`
+does not. The argument must be a non-null *value* type. `or_null` belongs
+to the unboxed-types extension, yet `float# or_null` and other unboxed
+arguments are **rejected**. It is predefined, with constructors `Null`
+and `This`:
 
 ```ocaml
 (* predefined:  type 'a or_null = Null | This of 'a   — do NOT
@@ -326,8 +321,8 @@ let get_or_default result default =
 
 ### Custom `[@@or_null]` Types
 
-Any two-constructor variant (one "null" constructor, one unary) can
-opt into the same non-allocating null encoding:
+A two-constructor variant (one "null" constructor, one unary) can opt
+into the same non-allocating null encoding:
 
 ```ocaml
 type 'a maybe = Nope | Yep of 'a [@@or_null]
@@ -342,16 +337,16 @@ type fn = No_fn | Fn of (unit -> unit) @@ portable [@@or_null]
 type vn = Nil of unit# | Cons of string [@@or_null]
 ```
 
-A custom `[@@or_null]` type has the same precise kind as the builtin
-(`value_or_null mod everything with <payload>`), so e.g. `int maybe`
+A custom `[@@or_null]` type has the same kind as the builtin
+(`value_or_null mod everything with <payload>`), so `int maybe`
 mode-crosses like `int or_null`.
 
 Rejected: more than two constructors ("it must have exactly two
-constructors"), multi-argument payloads such as `B of int * int`
-("each constructor must be nullary or unary"), and GADT constructors.
-Re-export the builtin with `type 'a t = 'a or_null
-[@@or_null_reexport]` (no constructors written out; mutually exclusive
-with `[@@or_null]`).
+constructors"), multi-argument payloads such as `B of int * int` ("each
+constructor must be nullary or unary"), and GADT constructors. Re-export
+the builtin with `type 'a t = 'a or_null
+[@@or_null_reexport]`, with no constructors written out. It cannot be
+combined with `[@@or_null]`.
 
 ---
 
@@ -383,20 +378,19 @@ let chars : char# array = [| #'a'; #'b'; #'c' |]
 | `char# array` | 1 | Same as int8# array |
 
 The untagged int arrays use special block tags to encode the exact length
-when the element count doesn't fill a whole word.
+when the elements do not fill a whole word.
 
-`'a array#` and `'a iarray#` are the *unboxed versions of the array
-types themselves* (kind `any`, type-level only:
-`'a array# box = 'a array`). They are not usable as values yet; ignore
-them unless working with `box`.
+`'a array#` and `'a iarray#` are the *unboxed versions of the array types
+themselves* (kind `any`, type-level only: `'a array# box = 'a array`).
+They cannot be used as values yet; ignore them unless you work with `box`.
 
 ### Accessing Unboxed Arrays
 
-**`Stdlib.Array.get`/`set`/`length` only accept `value` elements**, so
+**`Stdlib.Array.get`/`set`/`length` accept only `value` elements**, so
 with the plain stdlib `floats.(0)` is an error ("the layout of float#
-must be a value layout"). Either `open Base` (whose `Array.get`,
-`set`, `length` are layout-polymorphic, so `a.(i)` and
-`a.(i) <- v` just work), or declare layout-polymorphic accessors:
+must be a value layout"). Either `open Base`, whose `Array.get`, `set`
+and `length` are layout-polymorphic so that `a.(i)` and `a.(i) <- v`
+work, or declare layout-polymorphic accessors:
 
 ```ocaml
 module Array = struct
@@ -413,12 +407,12 @@ end
 let first = floats.(0)        (* now ok: .( ) resolves to Array.get *)
 ```
 
-(The element kind must be `any mod separable`; a bare `('a : any)` is
-rejected for array elements.)
+The element kind must be `any mod separable`; a bare `('a : any)` is
+rejected for array elements.
 
 With either in scope (and `open Stdlib_upstream_compatible` for
-`Float_u`), prefer `let mutable` over `ref` for unboxed accumulators
-and return several results as an unboxed tuple:
+`Float_u`), use `let mutable`, not `ref`, for unboxed accumulators, and
+return several results as an unboxed tuple:
 
 ```ocaml
 let minmax (arr : float# array) : #(float# * float#) =
@@ -436,16 +430,16 @@ let minmax (arr : float# array) : #(float# * float#) =
 
 ## Operations on Unboxed Types
 
-The operation modules are split across two libraries:
+The operation modules are in two libraries:
 
 - `Stdlib_upstream_compatible`: `Float_u`, `Int32_u`, `Int64_u`,
   `Nativeint_u`
 - `Stdlib_stable`: `Float32_u`, `Int_u`, `Int8_u`, `Int16_u`, `Char_u`
   (and the boxed small numbers `Float32`, `Int8`, `Int16`)
 
-(dune: `(libraries stdlib_stable stdlib_upstream_compatible)`. With
-Jane Street libraries, prefer `Float_u`, `Int64_u`, … from the
-`unboxed` package — `open Unboxed`; `Core` does not provide them.)
+In dune: `(libraries stdlib_stable stdlib_upstream_compatible)`. With Jane
+Street libraries, use `Float_u`, `Int64_u` and the rest from the `unboxed` package
+(`open Unboxed`); `Core` does not provide them.
 
 ```ocaml
 open Stdlib_upstream_compatible
@@ -463,11 +457,11 @@ let unbox (x : float) : float# = Float_u.of_float x
 let widen (x : int32_u) : int64_u = Int64_u.of_int32 (Int32_u.to_int32 x)
 ```
 
-Unboxed types have non-`value` kinds (table above). Kind annotations
+Unboxed types have kinds other than `value` (table above).
+[SKILL-KINDS.md](SKILL-KINDS.md) covers kind annotations
 (`type ('a : float64) t = { f : 'a }`,
-`val process : ('a : float64). 'a -> 'a`) and fields of kind `any`
-(which require `-extension layouts_beta`) are covered in
-[SKILL-KINDS.md](SKILL-KINDS.md).
+`val process : ('a : float64). 'a -> 'a`) and fields of kind `any`, which
+need `-extension layouts_beta`.
 
 ---
 
@@ -503,13 +497,11 @@ stub file distinguish OxCaml from stock OCaml.
 
 ### Small-Int Bit Intrinsics
 
-`ctz`, `clz`, and `popcnt` are available for `int8#` and `int16#`
-as `[@@builtin]` externals named
-`caml_int8_clz_untagged_to_untagged`,
-`caml_int16_popcnt_untagged_to_untagged`, etc. (all targets). The
-amd64 backend additionally recognises these `[@@builtin]` names
-(rejected on arm64): `caml_popcnt_int16`, `caml_lzcnt_int16`,
-`caml_bmi_tzcnt_int16`.
+`ctz`, `clz` and `popcnt` exist for `int8#` and `int16#` as `[@@builtin]`
+externals named `caml_int8_clz_untagged_to_untagged`,
+`caml_int16_popcnt_untagged_to_untagged`, etc. (all targets). The amd64
+backend also recognises these `[@@builtin]` names, which arm64 rejects:
+`caml_popcnt_int16`, `caml_lzcnt_int16`, `caml_bmi_tzcnt_int16`.
 
 ### Small-Int Indexing
 
@@ -542,9 +534,9 @@ let _ = id2 #3.14       (* ERROR: float# is not a value *)
 let id_f64 (type a : float64) (x : a) = x
 ```
 
-### Cannot Store Unboxed in Option — or in or_null
+### Unboxed Values Do Not Fit in option or or_null
 
-A nullable *unboxed* result needs a validity flag or sentinel instead:
+A nullable *unboxed* result needs a validity flag or a sentinel:
 
 ```ocaml
 (* ERROR: option expects value kind *)
@@ -560,9 +552,9 @@ let good2 : #(bool * float#) = #(true, #3.14)
 
 ### Partial GADT Matches Cannot Fix a Parameter's Layout
 
-A function parameter whose layout is only known from a
-*non-exhaustive* GADT match on an earlier parameter is an error
-(it used to be accepted with warning 8 and could segfault):
+A function parameter whose layout is known only from a *non-exhaustive*
+GADT match on an earlier parameter is an error. Older compilers accepted
+it with warning 8, and it could segfault:
 
 ```ocaml
 type ('a : any) t = V : 'a t | B : ('a : bits64) t
@@ -574,5 +566,5 @@ let f : type (a : any). a t -> a -> unit -> a = fun V x () -> x
 
 Make the match exhaustive, or move it inside the function body.
 
-See also: [SKILL-KINDS.md](SKILL-KINDS.md) for the kind system,
-[SKILL-ZERO-ALLOC.md](SKILL-ZERO-ALLOC.md) for allocation-free code.
+See [SKILL-KINDS.md](SKILL-KINDS.md) for the kind system and
+[SKILL-ZERO-ALLOC.md](SKILL-ZERO-ALLOC.md) for code that does not allocate.

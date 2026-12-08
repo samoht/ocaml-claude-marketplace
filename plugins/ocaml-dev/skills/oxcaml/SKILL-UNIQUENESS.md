@@ -3,10 +3,10 @@ name: oxcaml-uniqueness
 description: "OxCaml uniqueness types for tracking single-reference values enabling safe mutation and resource management"
 ---
 
-# OxCaml Uniqueness: Detailed Guide
+# OxCaml Uniqueness
 
-Uniqueness tracking enables safe in-place mutation and resource
-management without runtime checks.
+The compiler tracks which values have a single reference, so in-place
+mutation and resource management need no runtime checks.
 
 | Mode | Meaning | Subtyping | Crosses |
 |------|---------|-----------|---------|
@@ -16,11 +16,11 @@ management without runtime checks.
 | `once` | Closure can be called at most once | (top) | - |
 
 - Uniqueness (`unique`/`aliased`) and linearity (`once`/`many`) are
-  related: a closure capturing a unique value can only be called once
-  (otherwise it would use the unique value twice).
+  linked: a closure capturing a unique value can be called only once,
+  since a second call would use the unique value twice.
 - `unique ≤ aliased`: a unique value can be used where aliased is
-  expected (you can forget uniqueness); passing an aliased value where
-  unique is expected is a type error.
+  expected (uniqueness can be forgotten). Passing an aliased value
+  where unique is expected is a type error.
 - The legacy `unique_`/`once_` prefixes are removed, and `borrow_` has
   placement rules: see [SKILL-MODES.md](SKILL-MODES.md).
 
@@ -37,14 +37,14 @@ val set_handler : (int -> unit) @ many -> unit         (* can be invoked repeate
 ```
 
 On parameters: `let free (x @ unique) = ...`,
-`let copy (x @ aliased) = ...`. Modes of all axes combine:
+`let copy (x @ aliased) = ...`. Modes of different axes combine:
 `let f (x @ local unique once) = ...` (see also `with_ref` below).
 
 ---
 
 ## Mode Crossing
 
-Some types cross uniqueness (can be treated as unique even when aliased):
+Some types cross uniqueness: they can be treated as unique even when aliased.
 
 ```ocaml
 (* Immediates cross uniqueness *)
@@ -58,19 +58,18 @@ let g (lst @ aliased) : int list @ unique = lst
 (* ERROR: This value is aliased but is expected to be unique. *)
 ```
 
-A type crosses uniqueness if:
-- It's an immediate (int, bool, char, etc.) or an unboxed number (`float#`)
-- It's a function type
+A type crosses uniqueness if it is an immediate (int, bool, char,
+etc.), an unboxed number (`float#`) or a function type.
 
-Lists, records, refs and other boxed data do **not** cross uniqueness
-— a unique list really must have a single reference. (Linearity is
-different: any type containing no functions crosses `once`/`many`.)
+Lists, records, refs and other boxed data do **not** cross uniqueness:
+a unique list must have a single reference. Linearity differs: any
+type containing no functions crosses `once`/`many`.
 
 ---
 
 ## Aliased Modality on Fields
 
-Store aliased values in unique containers:
+A unique container can hold aliased values:
 
 ```ocaml
 (* Contents are aliased even if container is unique *)
@@ -123,9 +122,9 @@ let ok2 (r @ unique) =
 ```
 
 - **Aliasing via binding**: in `let y = x in free x; y`, binding `y`
-  alone is fine (a tracked alias of `x`) and `free x` consumes the
-  value, but then using `y` is an error: "This value is used here, but
-  it has already been used as unique at: ...".
+  is fine (a tracked alias of `x`) and `free x` consumes the value.
+  Using `y` afterwards is an error: "This value is used here, but it
+  has already been used as unique at: ...".
 - **Whole after part**: `free r.a; free r` is an error (`r.a` already
   freed, `r` contains it): "This value is used here, but part of it
   has already been used as unique at: ...".
@@ -160,7 +159,7 @@ let ok2 (x : int option @ unique) =
 
 ## Once Closures
 
-Closures capturing unique values are `once`; a `once` closure may
+A closure capturing a unique value is `once`. A `once` closure may
 consume what it captured, since it runs at most once:
 
 ```ocaml
@@ -267,36 +266,36 @@ let example (data @ unique) =
 ## Common Errors and Solutions
 
 - **"This value is used here, but it has already been used as
-  unique"** — `let y = x in free x; y`: `free x` consumes `x`, so its
-  alias `y` can't be used afterwards. Fix: don't alias before the
+  unique"**: `let y = x in free x; y`. `free x` consumes `x`, so its
+  alias `y` cannot be used afterwards. Fix: do not alias before the
   unique use (`free x`), or use the alias instead
   (`let y = x in free y`).
 - **"This value is used here as unique, but part of it has already
-  been used"** — `match t with { field } -> use_field field; free t`
+  been used"**: `match t with { field } -> use_field field; free t`
   (the error points at `use_field field`, not at the pattern). Fix:
-  the `with_ref` pattern above — do the `match` and `use_field field`
+  use the `with_ref` pattern above. Do the `match` and `use_field field`
   inside the callback, then `free` the `t` it returns.
-- **"This value is once ... expected to be many"** —
+- **"This value is once ... expected to be many"**:
   `let f () = free r in register_handler f` where the handler expects
-  `many` and `r` is unique. Fix: don't capture a unique value in a
+  `many` and `r` is unique. Fix: do not capture a unique value in a
   `many` closure.
 - **"This value is used here, but it is defined as once and has
-  already been used"** — a `once` closure called twice:
+  already been used"**: a `once` closure called twice,
   `let bad (f @ once) = f (); f ()`, or `let f () = free r in f (); f ()`
-  with `r` unique. Fix: only call once (`let good (f @ once) = f ()`),
-  or require many (`let good2 (f @ many) = f (); f ()`), or thread the
+  with `r` unique. Fix: call it once (`let good (f @ once) = f ()`),
+  require many (`let good2 (f @ many) = f (); f ()`), or thread the
   unique value through instead of capturing it
   (`let r = use r in let r = use r in free r`).
-- **"This value is aliased but is expected to be unique"** — an
-  aliased value was used where unique is expected and its type does
+- **"This value is aliased but is expected to be unique"**: an
+  aliased value was used where unique is expected, and its type does
   not cross uniqueness (see Mode Crossing).
 
 ---
 
 A curried function whose `unique` first parameter is not itself
 consumed prints as `a @ unique -> (b -> c)` (the partial application
-is `many`); `a @ unique -> b -> c` means the partial application is
+is `many`). `a @ unique -> b -> c` means the partial application is
 `once`. See [SKILL-MODES.md](SKILL-MODES.md).
 
-See also: [SKILL-MODES.md](SKILL-MODES.md) for full mode system,
+See [SKILL-MODES.md](SKILL-MODES.md) for the full mode system and
 [SKILL-STACK-ALLOCATION.md](SKILL-STACK-ALLOCATION.md) for locality.

@@ -3,16 +3,17 @@ name: oxcaml-modes
 description: "OxCaml modal types for locality, uniqueness, linearity, portability, and contention tracking"
 ---
 
-# OxCaml Modes: Detailed Guide
+# OxCaml Modes
 
-Modes are compile-time properties of values (no runtime overhead).
+A mode is a property of a value that the compiler checks. It costs
+nothing at run time.
 
 ## Mode Axes
 
-| Axis | Modes, least → greatest | Default | Tracks |
+| Axis | Modes, least to greatest | Default | Tracks |
 |------|-------------------------|---------|--------|
 | locality | `global` < `local` | `global` | Stack vs heap allocation |
-| forkable | `forkable` < `unforkable` | `forkable` | — |
+| forkable | `forkable` < `unforkable` | `forkable` | - |
 | yielding | `unyielding` < `yielding` | `unyielding` | May the value perform effects (see "Effects and the Yielding Axis") |
 | linearity | `many` < `once` | `many` | Closure invocation count |
 | uniqueness | `unique` < `aliased` | `aliased` | Single vs multiple references |
@@ -23,19 +24,19 @@ Modes are compile-time properties of values (no runtime overhead).
 | staticity | `static` < `dynamic` | `dynamic` | Compile-time computability; used by layout polymorphism and metaprogramming |
 
 - Axes are independent: a value can be `local unique once` or
-  `global aliased many`. All ten are writable; forkable, yielding and
-  staticity are rarely needed directly.
+  `global aliased many`. All ten can be written; forkable, yielding and
+  staticity are rarely needed.
 - **Subtyping**: a value at a lesser mode can be used where a greater
   one is expected (`global` as `local`, `unique` as `aliased`, `many`
-  as `once`); the reverse is a type error.
+  as `once`). The reverse is a type error.
 - The four-mode axes are **diamonds**: the two middle modes are
   incomparable (`shared`/`corrupted` between `uncontended` and
   `contended`, `read`/`write` between `read_write` and `immutable`,
   likewise `shareable`/`corruptible` and `reading`/`writing`).
 - `reading` was formerly spelled `observing`.
 - Printed types list modes in the table's order (`@ local once unique`,
-  where older compilers printed `@ local unique once`), and `static`
-  is printed — re-promote expect tests.
+  where older compilers printed `@ local unique once`), and print
+  `static`. Re-promote expect tests.
 
 ### Portability and Contention
 
@@ -52,8 +53,8 @@ Modes are compile-time properties of values (no runtime overhead).
 
 ### Visibility and Statefulness
 
-`write` visibility permits *write-only* access to mutable fields;
-`writing` closures may write but not read closed-over mutable state.
+`write` visibility allows *write-only* access to mutable fields. A
+`writing` closure may write but not read closed-over mutable state.
 
 ```ocaml
 let mostly_const : int ref @ write -> unit = fun r ->
@@ -86,12 +87,12 @@ let mostly_const : int ref @ write -> unit = fun r ->
 - An expression annotation can cast to a weaker mode:
   `(unique_val : t @ aliased)`.
 - `local_` is the **only** legacy let-binding prefix. `stack_` is an
-  expression operator, not a let prefix (`let z = stack_ (5, 6)`).
-  `global` is the default; there is no `let global_` form (`global_`
-  exists only as a record-field modality prefix).
+  expression operator (`let z = stack_ (5, 6)`).
+  `global` is the default. There is no `let global_` form; `global_`
+  exists only as a record-field modality prefix.
 - **Removed**: the legacy `unique_` and `once_` prefixes are no longer
-  keywords (`unique_ e` is "Unbound value unique_"; `let unique_ x = e`
-  silently defines a function named `unique_`). Use `(x @ unique)` in
+  keywords. `unique_ e` is "Unbound value unique_", and `let unique_ x = e`
+  silently defines a function named `unique_`. Write `(x @ unique)` in
   patterns and `(e : @ unique)` on expressions.
 
 In signatures, parenthesise a function type to give it a mode:
@@ -104,7 +105,7 @@ val run : (unit -> 'a @ portable) @ portable -> 'a
 
 ### Modalities (Record Fields)
 
-Modalities specify the mode of field contents relative to the record:
+A modality fixes the mode of a field's contents relative to the record:
 
 ```ocaml
 type t = {
@@ -117,13 +118,12 @@ type t = {
 ```
 
 `@@ global` always implies `@@ aliased` (and `forkable`,
-`unyielding`); `@@ global unique` is a hard error ("The modality
-global can't be used together with unique") — this ensures soundness
-of borrowing.
+`unyielding`). `@@ global unique` is a hard error ("The modality
+global can't be used together with unique"), which keeps borrowing
+sound.
 
 **Warning 220 `redundant-modality`** (on by default) fires on any
-modality that changes nothing — so do *not* write the implied ones
-out:
+modality that changes nothing. Do *not* write the implied ones:
 
 ```ocaml
 type t = { a : int ref @@ global aliased }   (* warning: aliased implied *)
@@ -135,17 +135,17 @@ module type S = sig
 end
 ```
 
-Write `@@ global`, and leave `mutable` fields bare. Silence with
-`-w -220` if you must.
+Write `@@ global`, and leave `mutable` fields bare. `-w -220` silences
+the warning.
 
 ---
 
 ## Deep Modes
 
-Modes are **deep**: if a tuple is local, all its components are local;
-if a record is unique, all its (non-modality) fields are unique
-(per-field tracking: [SKILL-UNIQUENESS.md](SKILL-UNIQUENESS.md)).
-Modalities break depth:
+Modes are **deep**. If a tuple is local, all its components are local.
+If a record is unique, all its fields without a modality are unique
+(per-field tracking: [SKILL-UNIQUENESS.md](SKILL-UNIQUENESS.md)). A
+modality stops the depth:
 
 ```ocaml
 type container = {
@@ -171,11 +171,11 @@ let g (x @ local) = x    (* val g : 'a @ local -> 'a @ local *)
 ```
 
 Functions are **not mode-polymorphic**: `f` above has one mode
-signature, fixed by its definition and uses in the same file.
-(Inference-only mode polymorphism exists behind
-`-extension mode_polymorphism_alpha` — experimental, no surface
-syntax; don't rely on it. Use `ppx_template` for mode-polymorphic
-code.)
+signature, fixed by its definition and its uses in the same file.
+Inference-only mode polymorphism exists behind
+`-extension mode_polymorphism_alpha`; it is experimental, has no
+syntax, and must not be relied on. Use `ppx_template` for
+mode-polymorphic code.
 
 ### Mode Implications and Where They Apply
 
@@ -188,12 +188,12 @@ Some modes imply defaults on other axes:
 | `stateless` / `reading` / `writing` / `stateful` | `portable` / `shareable` / `corruptible` / `nonportable` |
 | `immutable` / `read` / `write` / `read_write` | `contended` / `shared` / `corrupted` / `uncontended` |
 
-These only affect *defaults*; every combination is expressible by
-writing both axes. The implied axis is **pinned only at "fixed"
-sites** — modes inside types (`val` arrows, type annotations), functor
-parameters, `external`s. At "flexible" sites — parameters
+These change only *defaults*: writing both axes expresses any
+combination. The implied axis is **pinned only at "fixed" sites**:
+modes inside types (`val` arrows, type annotations), functor
+parameters and `external`s. At "flexible" sites (parameters
 `(x @ local)`, `let x @ local = …`, `(e : t @ local)`, return
-annotations — the implied axis is *inferred* from use:
+annotations) the implied axis is *inferred* from use:
 
 ```ocaml
 let require_portable (f : (unit -> unit) @ portable) = ()
@@ -201,8 +201,8 @@ let h (f @ stateful) = require_portable f
 (* accepted: val h : (unit -> unit) @ portable -> unit *)
 ```
 
-So moving an annotation between a `val` (pinned) and a `let`
-parameter (inferred) can change what is accepted.
+Moving an annotation between a `val` (pinned) and a `let` parameter
+(inferred) can change what is accepted.
 
 Applying a modality to a future mode takes the **meet**; applying to a
 past mode takes the **join** (see `_05-modes/reference.md` in the
@@ -219,18 +219,17 @@ let curry (b1 : box @ unique) (b2 : box @ unique) = ()
 (* val curry : box @ unique -> (box @ unique -> unit) *)
 ```
 
-The parentheses matter when reading printed types:
-`a @ unique -> b -> c` means the partial application is `once`;
-`a @ unique -> (b -> c)` means it is `many`. Locality is unchanged: a
-function closing over a `local` parameter still can't be partially
-applied to escape its region.
+Read the parentheses in printed types. `a @ unique -> b -> c` means
+the partial application is `once`; `a @ unique -> (b -> c)` means it
+is `many`. Locality is unchanged: a partial application of a function
+closing over a `local` parameter still cannot escape its region.
 
 ---
 
 ## Mode Crossing
 
-Some types can "cross" modes - their values may be used at a stronger
-mode than they have, because the axis is irrelevant for that type:
+A type "crosses" a mode when its values can be used at a stronger mode
+than they have, because the axis does not matter for that type:
 
 ```ocaml
 (* Immediates (int, char, bool, etc.) cross all modes *)
@@ -244,10 +243,10 @@ let h (lst @ aliased) : int list @ unique = lst
 (* ERROR: This value is aliased but is expected to be unique. *)
 ```
 
-- `int`, `bool`, `char`, etc. cross everything (they're immediates)
+- `int`, `bool`, `char` and the other immediates cross every mode
 - Data **containing no functions** (even mutable, e.g. `int ref`)
-  crosses portability; immutable data crosses contention — no
-  annotation needed (e.g. a record of `int` and `float` fields)
+  crosses portability; immutable data crosses contention. Neither
+  needs an annotation (e.g. a record of `int` and `float` fields)
 - Data containing no functions crosses linearity (`int ref @ once`
   can be used as `many`; `(int -> int) list` cannot)
 - Only immediates, unboxed numbers (`float#`) and function types
@@ -267,13 +266,13 @@ let f (g : int -> int) = (g :> int -> int @ portable)
 
 ## Common Errors
 
-- **"This value is local but is expected to be global"** — a local
-  value escapes its region (e.g. is returned). Fix: `exclave_` or
+- **"This value is local but is expected to be global"**: a local
+  value escapes its region (e.g. is returned). Use `exclave_` or
   allocate globally; see
   [SKILL-STACK-ALLOCATION.md](SKILL-STACK-ALLOCATION.md).
-- **"This value is aliased but is expected to be unique"**, **"…has
-  already been used as unique at: …"**, **"…it is defined as once and
-  has already been used"** — see
+- **"This value is aliased but is expected to be unique"**, **"...has
+  already been used as unique at: ..."**, **"...it is defined as once and
+  has already been used"**: see
   [SKILL-UNIQUENESS.md](SKILL-UNIQUENESS.md).
 
 ---
@@ -281,9 +280,9 @@ let f (g : int -> int) = (g :> int -> int @ portable)
 ## Effects and the Yielding Axis
 
 A function containing `match … with effect E, k -> …` cases is forced
-**nonportable and stateful**, and variables used anywhere in such a
+**nonportable and stateful**. Variables used anywhere in such a
 `match` (scrutinee or cases) must be global. `Effect.perform` carries
-an `unsafe_effects` alert; the replacement API threads a `local`
+an `unsafe_effects` alert. The replacement API threads a `local`
 (hence `yielding`) handler token:
 
 ```ocaml
@@ -304,10 +303,10 @@ let run () =
 ## Borrowing
 
 `borrow_ e` (a prefix expression) gives a temporary `aliased` +
-`local` view of a `unique` value without consuming it. Use it at call
-sites where a callee reads/writes through a unique value transiently
-but you don't want to give up the unique reference. It complements
-`@ unique` parameters rather than replacing them.
+`local` view of a `unique` value without consuming it. Use it at a
+call site where the callee reads or writes through a unique value for
+a moment and the caller keeps the unique reference. It complements
+`@ unique` parameters; it does not replace them.
 
 It is valid in **exactly three positions**:
 
@@ -315,7 +314,7 @@ It is valid in **exactly three positions**:
 - let-binding right-hand side: `let y = borrow_ r in ...`
 - match scrutinee: `match borrow_ r with _ -> ...`
 
-Anywhere else — e.g. inside a tuple, `(borrow_ y, borrow_ y)` — is a
+Anywhere else, e.g. inside a tuple `(borrow_ y, borrow_ y)`, is a
 hard error ("The borrow_ operator must appear directly in a valid
 borrowing context: - As an argument to a function application - On
 the right-hand side of a let binding - As the scrutinee of a pattern
@@ -332,10 +331,10 @@ Rules (documented in `_07-uniqueness/04-borrow.md`):
 - Only `global` values may leave a borrow region, so a stack-allocated
   (`exclave_`) result cannot escape it ("because it escapes the borrow
   region").
-- **Warning 216 `use-during-borrowing`** — "This value is used while
+- **Warning 216 `use-during-borrowing`**: "This value is used while
   being borrowed."
 - **Error** "This value is used as unique here, but it is being
-  borrowed." — a conflict between a borrow and a unique use.
+  borrowed.": a borrow conflicts with a unique use.
 - Explicit borrows show "borrowed" in error messages rather than the
   generic "used".
 
@@ -351,5 +350,5 @@ let example (r @ unique) =
 
 ---
 
-See also: [SKILL-STACK-ALLOCATION.md](SKILL-STACK-ALLOCATION.md) for locality details,
-[SKILL-UNIQUENESS.md](SKILL-UNIQUENESS.md) for uniqueness patterns.
+See [SKILL-STACK-ALLOCATION.md](SKILL-STACK-ALLOCATION.md) for locality and
+[SKILL-UNIQUENESS.md](SKILL-UNIQUENESS.md) for uniqueness.

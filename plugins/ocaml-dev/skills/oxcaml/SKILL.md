@@ -3,42 +3,41 @@ name: oxcaml
 description: Working with the OxCaml extensions to OCaml. Use when the oxcaml compiler is available and you need high-performance, unboxing, stack allocation, data-race-free parallelism
 ---
 
-You are writing code for the OxCaml compiler, a performance-focused fork of
-OCaml with Jane Street extensions. This guide covers OxCaml-specific
-features only; standard OCaml is assumed.
+OxCaml is Jane Street's performance-focused fork of OCaml. This guide
+covers only what OxCaml adds to standard OCaml.
 
-**Current target**: OxCaml **`5.4.0-ox9`** — `oxcaml-compiler.5.4.0-ox9`
-/ `ocaml-variants.5.4.0+ox`, on the **OCaml 5.4** base
-(`ocamlopt -version` prints `5.4.0+ox` for every ox release; the exact
-check is `opam var oxcaml-compiler:release`). The previous target was
+**Current target**: OxCaml **`5.4.0-ox9`** (`oxcaml-compiler.5.4.0-ox9`
+/ `ocaml-variants.5.4.0+ox`), on the **OCaml 5.4** base.
+`ocamlopt -version` prints `5.4.0+ox` for every ox release; the exact
+check is `opam var oxcaml-compiler:release`. The previous target was
 `5.2.0minus-39` (OCaml 5.2 base).
 
-**Migrating a project from minus-39?** Follow
-[MIGRATION-39-ox9.md](MIGRATION-39-ox9.md): step-by-step guide,
+**To migrate a project from minus-39**, follow
+[MIGRATION-39-ox9.md](MIGRATION-39-ox9.md). It has the steps, an
 error-message lookup table, before/after code checked on both
-compilers, forms that build on both.
+compilers, and forms that build on both.
 
 Change history, newest first: [CHANGES-39-ox9.md](CHANGES-39-ox9.md)
-(`5.2.0minus-39` → `5.4.0-ox9`: minus-40, the upstream OCaml 5.4
-merge, ox1 … ox9), [CHANGES-38-39.md](CHANGES-38-39.md),
+(`5.2.0minus-39` to `5.4.0-ox9`: minus-40, the upstream OCaml 5.4
+merge, ox1 to ox9), [CHANGES-38-39.md](CHANGES-38-39.md),
 [CHANGES-31-38.md](CHANGES-31-38.md),
 [CHANGES-25-31.md](CHANGES-25-31.md),
 [CHANGES-23-25.md](CHANGES-23-25.md).
 
-### Quick Upgrade Flags (minus-39 → ox9)
+### Quick Upgrade Flags (minus-39 to ox9)
 
-When a build fails after a bump from minus-39, check these first
-(most common first; the fix for each and an ordered checklist are in
-[MIGRATION-39-ox9.md](MIGRATION-39-ox9.md)):
+When a build fails after a bump from minus-39, check these first, most
+common first. [MIGRATION-39-ox9.md](MIGRATION-39-ox9.md) has the fix
+for each and an ordered checklist.
 
-- `int64#`, `int32#`, `nativeint#`, `float32#` are gone → `int64_u`,
+- `int64#`, `int32#`, `nativeint#`, `float32#` are gone; use `int64_u`,
   `int32_u`, `nativeint_u`, `float32_u` ("The type int64 has no
   unboxed version. Hint: Did you mean int64_u?"). Literals (`#42L`),
-  `float#`/`int8#`/`int#`/…, and `"%…#…"` primitive names are
-  unchanged. `int64_u box` ≠ `int64`.
+  `float#`/`int8#`/`int#` and the like, and `"%…#…"` primitive names
+  are unchanged. `int64_u box` ≠ `int64`.
 - Rebuild everything, ppx rewriters and tools included (magic numbers
-  578 → 586); Jane Street libraries move to `v0.18~preview.133.03+642`.
-- `effect` is a keyword → rename identifiers or pass `-keywords 5.2`.
+  578 to 586); Jane Street libraries move to `v0.18~preview.133.03+642`.
+- `effect` is a keyword: rename identifiers or pass `-keywords 5.2`.
 - Tooling gaps: no odoc for ox9 (`dune build @doc` cannot work);
   `ocamlformat 0.29.0+ox` rejects a `version = …` line in
   `.ocamlformat` and cannot parse `| effect` patterns, `overwrite_` or
@@ -52,22 +51,22 @@ When a build fails after a bump from minus-39, check these first
   `[@immediate_all_void_constructor]`.
 - New default-on warnings: 181 `imprecise-kind-annotation`, 183/184
   kind modifiers, 220 `redundant-modality` (`@@ global aliased`,
-  `mutable f : t @@ aliased`); 211 renamed `mod-by-top` →
-  `redundant-modifier` (use `-211`); 189 → 75.
-- `Effect.perform` raises an `unsafe_effects` alert → use
+  `mutable f : t @@ aliased`); 211 renamed from `mod-by-top` to
+  `redundant-modifier` (use `-211`); 189 is now 75.
+- `Effect.perform` raises an `unsafe_effects` alert: use
   `Effect.Safe.perform`.
 - `{ t with … }` may not implicitly copy an `[@atomic]` field.
 - Integer literals at max+1 (`128s`, `32768S`,
-  `9223372036854775808L`, …) are errors — they used to wrap to the
+  `9223372036854775808L`, etc.) are errors; they used to wrap to the
   minimum.
 - `compiler-libs.common` was split: add `compiler-libs.frontend` for
-  `Path`/`Types`/`Env`/`Typedtree`/….
+  `Path`/`Types`/`Env`/`Typedtree` and the like.
 - SIMD load/store primitives on `float array` removed; AVX-512 types
   need `-extension simd_beta`.
 - Runtime 4 retired: `--disable-runtime5` is a configure error.
 - Error messages no longer double-quote identifiers in uncoloured
-  output (matters when grepping compiler output or comparing against
-  older docs) and many were reworded → re-promote expect tests.
+  output (this matters when grepping compiler output or reading older
+  docs), and many were reworded. Re-promote expect tests.
 - C stubs: `caml_failure_exn` removed (use
   `caml_exception_failure_value`); `caml_callback_res`/`caml_result`
   supersede the `_exn` variants (which still compile).
@@ -90,7 +89,7 @@ When a build fails after a bump from minus-39, check these first
 
 ## 1. Modes
 
-Modes track runtime properties of values. Each mode axis is independent.
+Modes track runtime properties of values. The mode axes are independent.
 
 | Axis | Values | Default | Purpose |
 |------|--------|---------|---------|
@@ -104,10 +103,10 @@ Modes track runtime properties of values. Each mode axis is independent.
 
 Portability/contention and visibility/statefulness are 4-element
 **diamonds** (`shared`/`corrupted` and `read`/`write` are
-incomparable). `observing` is now spelled `reading`. This table is the
-commonly used subset — there are also `unyielding`/`yielding`,
-`forkable`/`unforkable` and `static`/`dynamic` axes. No axis or mode
-name changed between minus-39 and ox9.
+incomparable). `observing` is now spelled `reading`. The table lists
+the common axes; there are also `unyielding`/`yielding`,
+`forkable`/`unforkable` and `static`/`dynamic`. No axis or mode name
+changed between minus-39 and ox9.
 
 ```ocaml
 let f (x @ local) = ...               (* on a parameter *)
@@ -125,8 +124,8 @@ type t = {                            (* record fields: modalities *)
 }
 ```
 
-Subtyping — a more restrictive mode can be used where a less
-restrictive one is expected: `global` ≤ `local`, `unique` ≤ `aliased`,
+Subtyping: a more restrictive mode can be used where a less
+restrictive one is expected. `global` ≤ `local`, `unique` ≤ `aliased`,
 `many` ≤ `once`, `portable` ≤ `shareable`/`corruptible` ≤
 `nonportable`, `uncontended` ≤ `shared`/`corrupted` ≤ `contended`
 (diamonds: the two middle modes are incomparable).
@@ -138,7 +137,8 @@ mode_polymorphism_alpha`).
 
 ## 2. Stack Allocation (Locality)
 
-Stack-allocated values avoid GC overhead but cannot escape their scope
+Stack-allocated values cost the garbage collector (GC) nothing but
+cannot escape their scope
 ([SKILL-STACK-ALLOCATION.md](SKILL-STACK-ALLOCATION.md)).
 
 ```ocaml
@@ -158,26 +158,26 @@ let g () = exclave_ make_pair 1 2
    globals, no returning without `exclave_`).
 2. Local values can reference global values; global values cannot
    reference local values.
-3. `exclave_` ends the current region so what follows allocates in the
-   caller's region; it must be at tail position.
+3. `exclave_` ends the current region, so what follows allocates in the
+   caller's region. It must be in tail position.
 4. A local-returning call in tail position must be under `exclave_`
    ("This local-returning application is in a tail position that is
-   not enclosed in an exclave_ expression") — this includes
-   `fst p`/`snd p` on a local tuple; bind the result or add
-   `[@nontail]` instead if you want a global result.
+   not enclosed in an exclave_ expression"). This includes
+   `fst p`/`snd p` on a local tuple. For a global result, bind the
+   result or add `[@nontail]` instead.
 5. A local value cannot be passed to a tail call ("is local … because
-   it is an argument in a tail call") — write `f x [@nontail]`.
-6. Stdlib functions (`List.iter`, `Array.fold_left`, …) take *global*
-   arguments (and a closure passed to `List.iter` cannot capture a
-   local): on local data use explicit recursion
+   it is an argument in a tail call"). Write `f x [@nontail]`.
+6. Stdlib functions (`List.iter`, `Array.fold_left`, etc.) take *global*
+   arguments, and a closure passed to `List.iter` cannot capture a
+   local. On local data, use explicit recursion
    (`let rec go acc (l @ local) = …`) or Base's local-aware variants.
 7. Accumulators can be local refs: `let local_ r = ref 0 in …; !r`.
 
 ## 3. Unboxed Types
 
-Unboxed types store values directly without heap allocation. A `#`
+Unboxed types store values directly, with no heap allocation. A `#`
 suffix or `_u` name means unboxed (`int64#`, `int32#`, `nativeint#`,
-`float32#` no longer exist — use the `_u` names); literals use a `#`
+`float32#` no longer exist; use the `_u` names). Literals take a `#`
 prefix, and a minus sign goes outside: `-#1l`.
 
 | Type | Description | Kind | Literal |
@@ -195,7 +195,7 @@ prefix, and a minus sign goes outside: `-#1l`.
 | `unit#` | zero-size | `void` | `#()` |
 
 - `uint8_u`, `uint16_u`, `uint32_u`, `uint64_u`, `unativeint_u` are
-  opaque unsigned types: no literals/operations.
+  opaque unsigned types, with no literals or operations.
 - Small numbers also have non-unboxed types: `float32` (`1.0s`),
   `int8` (`42s`), `int16` (`42S`).
 - `char#` patterns take ranges: `| #'a'..#'z' -> …`.
@@ -244,14 +244,14 @@ type no_param = A | B of int [@@or_null]   (* payload shape is free *)
 
 ## 4. Kinds
 
-Kinds classify types by their runtime representation
+Kinds classify types by runtime representation
 ([SKILL-KINDS.md](SKILL-KINDS.md)). `any` (any layout) is the top.
-Under it: `value_or_null` (values, possibly null), which contains
+Under it sits `value_or_null` (values, possibly null), which contains
 `value` (standard OCaml boxed values), which contains `immediate`
-(`int`, `bool`, `char`, …); and, each directly under `any`, `float64`,
+(`int`, `bool`, `char`, etc.). Directly under `any` are also `float64`,
 `float32`, `bits8`, `bits16`, `bits32`, `bits64`, `word` (native word
 size), `untagged_immediate`, `vec128`/`vec256`/`vec512` (SIMD
-vectors), `void` (zero-width).
+vectors) and `void` (zero-width).
 
 ```ocaml
 type ('a : float64) container = ...   (* on type parameters *)
@@ -304,7 +304,7 @@ let ok t = match t with                  (* OK: different branches *)
 ## 6. Comprehensions
 
 List and array builders
-([SKILL-COMPREHENSIONS.md](SKILL-COMPREHENSIONS.md)). Still a beta
+([SKILL-COMPREHENSIONS.md](SKILL-COMPREHENSIONS.md)). A beta
 extension: compile with **`-extension comprehensions`**.
 
 ```ocaml
@@ -320,21 +320,21 @@ extension: compile with **`-extension comprehensions`**.
 ```
 
 `for ... for ...` and `for ... and ...` both produce the **Cartesian
-product** — comprehensions cannot zip. `for ... for ...` is nested
-(inner source re-evaluated each outer iteration; inner iterators may
-reference outer variables); with `for ... and ...` sources are
-evaluated once upfront and iterators are independent (cannot reference
-each other), which enables exact-size array pre-allocation.
+product**; comprehensions cannot zip. `for ... for ...` is nested: the
+inner source is re-evaluated each outer iteration and may reference
+outer variables. With `for ... and ...`, sources are evaluated once
+upfront and cannot reference each other, which enables exact-size
+array pre-allocation.
 
 ## 7. SIMD Vector Types
 
 128-bit and 256-bit SIMD vectors ([SKILL-SIMD.md](SKILL-SIMD.md);
 128-bit also works natively on arm64/NEON). 512-bit vectors and `mask`
 types exist under `-extension simd_beta` (AVX-512: types and
-load/store only — no intrinsics yet). Each type has a boxed and an
+load/store only, no intrinsics yet). Each type has a boxed and an
 unboxed (`#`) form, e.g. `int8x16` / `int8x16#`. 128-bit: `int8x16`,
 `int16x8`, `int32x4`, `int64x2`, `float32x4`, `float64x2`; 256-bit:
-`int8x32`, `int32x8`, `float64x4`, etc.; 512-bit: `int8x64` …
+`int8x32`, `int32x8`, `float64x4`, etc.; 512-bit: `int8x64` to
 `float64x8`, `mask`, `mask#`.
 
 ```ocaml
@@ -356,7 +356,7 @@ external vec_op : (int8x16[@unboxed]) -> (int8x16[@unboxed]) =
 
 ## 8. Templates (ppx_template)
 
-Generate multiple copies of code with different modes/kinds
+Generate copies of code for several modes or kinds
 ([SKILL-TEMPLATES.md](SKILL-TEMPLATES.md)).
 
 ```ocaml
@@ -406,7 +406,7 @@ type%template ('a : k) cell = { contents : 'a }
 
 ## 9. Zero-Alloc Checking
 
-Compile-time verification that functions don't allocate.
+The compiler checks that a function does not allocate.
 
 ```ocaml
 let[@zero_alloc] fast_add x y = x + y         (* must not allocate *)
@@ -459,7 +459,7 @@ let () =
 isolate mutable state so it can be shared safely (examples:
 [SKILL-CORE.md](SKILL-CORE.md)):
 
-- Read-only sharing — build mutable data, then freeze it:
+- Read-only sharing: build mutable data, then freeze it with
   `Capsule.Frozen.create (fun () -> …)`, then
   `let (t @ shared) = Capsule.Frozen.unwrap table` and read with
   shared-mode instances such as `(Array.get [@mode shared]) t i`.
@@ -481,12 +481,12 @@ Signatures and example: [CHANGES-39-ox9.md](CHANGES-39-ox9.md).
 **Preemption (experimental, opt-in per fiber).**
 `Effect.Deep.Preemptible.match_with`/`try_with`, with ticks from
 `Domain.Tick.acquire ~interval_usec` or the scoped
-`Domain.Tick.with_` — API and example in
+`Domain.Tick.with_`. API and example in
 [CHANGES-39-ox9.md](CHANGES-39-ox9.md).
 
-**Effect handlers and modes.** The 5.4 syntax is available —
+**Effect handlers and modes.** The 5.4 syntax
 `match c () with v -> v | effect Poke, k -> Effect.Deep.continue k ()`
-— with OxCaml caveats:
+is available, with OxCaml caveats:
 
 - a function containing effect cases is forced **nonportable and
   stateful** (you cannot pattern-match on effects inside a `portable`
@@ -499,15 +499,15 @@ Signatures and example: [CHANGES-39-ox9.md](CHANGES-39-ox9.md).
   `[@@@alert "-unsafe_effects"]`);
 - in a file preprocessed by a ppx, `effect` patterns currently fail
   ("migration error: effect patterns is not supported before OCaml
-  5.02") — keep handlers in un-preprocessed files or use
+  5.02"). Keep handlers in un-preprocessed files or use
   `Effect.Deep.match_with`.
 
 ## 11. Borrowing
 
-`borrow_ e` is a prefix expression form that cooperates with the
-uniqueness analysis. It is valid in **exactly three positions** —
-anywhere else is a hard error ("The borrow_ operator must appear
-directly in a valid borrowing context"):
+`borrow_ e` is a prefix expression that works with the uniqueness
+analysis. It is valid in **exactly three positions**; anywhere else is
+a hard error ("The borrow_ operator must appear directly in a valid
+borrowing context"):
 
 ```ocaml
 f (borrow_ r)                      (* common: function argument *)
@@ -515,8 +515,8 @@ let y = borrow_ r in ...           (* let-binding RHS *)
 match borrow_ r with _ -> ...      (* match scrutinee *)
 ```
 
-Use it where a callee only reads/writes through a unique value
-transiently and you want to keep the unique reference after the call.
+Use it when a callee reads or writes through a unique value only
+during the call and you keep the unique reference afterwards.
 A borrowed value is `local` + `aliased`, so the callee must accept its
 argument `@ local`. Diagnostics: warning 216 `use-during-borrowing`
 ("This value is used while being borrowed."); error "This value is
@@ -539,9 +539,9 @@ end
 
 Multiple names at once:
 `[@@@implicit_kind: ('a : immediate) * ('b : immediate)]`.
-Implicit kinds can't be overridden by an explicit annotation on the
-variable, are inherited by nested signatures (which may re-declare
-them), don't propagate through `include`, and apply inside
+An explicit annotation on the variable cannot override an implicit
+kind. Nested signatures inherit implicit kinds and may re-declare
+them. They do not propagate through `include`, and they apply inside
 `constraint` clauses. See [SKILL-KINDS.md](SKILL-KINDS.md).
 
 ## 13. Miscellaneous Extensions
@@ -570,15 +570,15 @@ let arr3 : int iarray = [| 1; 2; 3 |]
 let arr2 : obj iarray = (arr : sub_obj iarray :> obj iarray)
 ```
 
-- `a.:(0)` works only with `Stdlib_stable.IarrayLabels` open — the
+- `a.:(0)` works only with `Stdlib_stable.IarrayLabels` open. The
   `( .:() )` operator is not in `Stdlib.Iarray` or
   `Stdlib_stable.Iarray`. `IarrayLabels` also keeps the `*_local`
   variants.
 - `Stdlib.Iarray` has `equal`, `compare`, `find_index`, `find_mapi`,
-  which the narrower `Stdlib_stable.Iarray` shim lacks — beware
+  which the narrower `Stdlib_stable.Iarray` shim lacks. Watch for
   `open Stdlib_stable` shadowing `Iarray`.
 
-**Include functor** — instead of `module T = struct … end`,
+**Include functor** replaces `module T = struct … end`,
 `include T`, `include Comparable.Make(T)`:
 
 ```ocaml
@@ -589,8 +589,8 @@ module M = struct
 end
 ```
 
-**Let mutable** — restrictions: cannot escape scope, no closure
-capture, single variable only.
+**Let mutable**: the variable cannot escape its scope or be captured
+by a closure, and binds a single variable only.
 
 ```ocaml
 let triangle n =
@@ -606,19 +606,18 @@ let create (f : 'a. 'a field -> 'a) = { a = f A; b = f B }
 val create : ('a. 'a field -> 'a) -> t
 ```
 
-**Module strengthening** — write `S with M` instead of
+**Module strengthening**: write `S with M` instead of
 `sig type t = M.t end`.
 
 ## Debugging Tips
 
-- **Mode errors**: check if you're trying to return local data
-  globally. **Kind errors**: ensure type parameters have correct
-  layout annotations.
+- **Mode errors**: check whether you return local data globally.
+  **Kind errors**: check the layout annotations on type parameters.
 - **Mangled symbols**: `ocamlfilt` (installed with the compiler)
-  demangles flat and structured schemes — but only when a line is
+  demangles flat and structured schemes, but only when a line is
   exactly one symbol: `nm x.o | awk '{print $3}' | ocamlfilt`
-- **Native debugging**: use the OxCaml LLDB build (`21.1.0+oxcaml1`);
-  `b Module.fn` breakpoints and OCaml-syntax value printing work
+- **Native debugging**: use the OxCaml LLDB build (`21.1.0+oxcaml1`).
+  `b Module.fn` breakpoints and OCaml-syntax value printing work.
 - Also available (details in [CHANGES-39-ox9.md](CHANGES-39-ox9.md)):
   flags `-open-cmi`, `-functorize`, `-keywords`, `-i-variance`,
   `ocamldep -modules-only`; `Obj.hash_variant`; idle-phase major GC
@@ -637,23 +636,23 @@ val create : ('a. 'a field -> 'a) -> t
 - **`stdlib_upstream_compatible`**: `Float_u`, `Int32_u`, `Int64_u`,
   `Nativeint_u`
 - **`threads`**: `Multicore` (`spawn`, `spawn_on`, `max_domains`)
-- **`base`**: Jane Street's standard library with comprehensive OxCaml
-  mode support — consult [SKILL-BASE.md](SKILL-BASE.md) for
-  OxCaml-friendly functions. Mode/alloc instances via ppx_template
+- **`base`**: Jane Street's standard library, with OxCaml mode support
+  throughout. [SKILL-BASE.md](SKILL-BASE.md) lists its OxCaml
+  functions. Mode/alloc instances via ppx_template
   (`(List.map [@alloc stack])`, `(List.fold [@mode local global])`),
   `Modes` (modal wrappers), `Iarray`, layout-polymorphic
   `Array.get`/`set`/`length`
-- **`core`**: extended library with I/O and system features — see
+- **`core`**: extended library with I/O and system features; see
   [SKILL-CORE.md](SKILL-CORE.md)
 - **`unboxed`**: `Float_u`, `Int32_u`, `Int64_u`, `Nativeint_u`,
   `Float32_u` with full operator sets (`open Unboxed` gives `F64`,
   `F32`, `I32`, `I64`, `Iptr`)
-- **`portable`**, **`capsule`**: `Portable.Atomic`, `Capsule`, …
+- **`portable`**, **`capsule`**: `Portable.Atomic`, `Capsule`, etc.
 - **`parallel`**, **`await`**, **`concurrent`**: structured
   parallelism, locks, concurrency (opam packages; `parallel` requires
   oxcaml-compiler ≥ 5.4.0-ox9)
-- **`ppx_template`**: mode/kind polymorphism via code generation — see
-  [SKILL-TEMPLATES.md](SKILL-TEMPLATES.md) for mangling details
+- **`ppx_template`**: mode/kind polymorphism by code generation; see
+  [SKILL-TEMPLATES.md](SKILL-TEMPLATES.md) for mangling
 - **`ocaml_simd.ppx`** (`ppx_simd`): SIMD shuffle/blend mask generation
 - **`ppx_portable`**: `lazy%portable`, `let%portable rec`
 - **`ocaml_simd`** (opam package; requires oxcaml-compiler ≥

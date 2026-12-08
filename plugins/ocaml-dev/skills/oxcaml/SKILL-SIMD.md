@@ -3,14 +3,14 @@ name: oxcaml-simd
 description: "OxCaml SIMD vector types and intrinsics for SSE/AVX (and NEON) high-performance parallel numeric operations"
 ---
 
-# OxCaml SIMD: Detailed Guide
+# OxCaml SIMD
 
 OxCaml has built-in SIMD vector types and intrinsics. The typed
-intrinsics library (`ocaml_simd`) is modelled on x86-64
-(SSE/AVX/AVX2). It also builds and runs on arm64, where 128-bit
-vectors are native (NEON) and the operations without a NEON builtin go
-through C stubs — see "arm64 / NEON Status". 512-bit (AVX-512) types
-exist behind `-extension simd_beta` but have no intrinsics yet.
+intrinsics library (`ocaml_simd`) follows x86-64 (SSE/AVX/AVX2). It
+also builds and runs on arm64: 128-bit vectors are native (NEON), and
+operations with no NEON builtin go through C stubs (see "arm64 / NEON
+Status"). 512-bit (AVX-512) types exist behind `-extension simd_beta`
+but have no intrinsics yet.
 
 ## Vector Types
 
@@ -24,39 +24,38 @@ exist behind `-extension simd_beta` but have no intrinsics yet.
 | 64-bit float | `float64x2` (2) | `float64x4` (4) |
 
 Each has an unboxed version with a `#` suffix (`int8x16#`,
-`float64x4#`, …).
+`float64x4#`, etc.).
 
-The half-float vectors `float16x8` / `float16x16` are also available
-by default. The **512-bit** family (`int8x64` … `float64x8`,
+The half-float vectors `float16x8` / `float16x16` are available by
+default. The **512-bit** family (`int8x64` to `float64x8`,
 `float16x32`, kind `vec512`) and the `mask` / `mask#` types need
-`-extension simd_beta` — see "AVX-512" below.
+`-extension simd_beta` (see "AVX-512" below).
 
-The vector type names (`int32x4#` etc.) were **not** affected by the
-removal of `int64#` / `int32#` / `nativeint#` / `float32#`. Scalar
-lane types in signatures are spelled `int64_u`, `int32_u`,
-`nativeint_u`, `float32_u` (`float#`, `int8#`, `int16#` unchanged).
+The vector type names (`int32x4#` etc.) keep their `#`: only the
+scalar `int64#` / `int32#` / `nativeint#` / `float32#` were removed.
+Scalar lane types in signatures are `int64_u`, `int32_u`,
+`nativeint_u` and `float32_u` (`float#`, `int8#`, `int16#` unchanged).
 
 ### Boxed vs Unboxed
 
 - **Unboxed** (`#` suffix): passed in XMM/YMM registers, stored flat in
-  records (`type vec4 = { data : float32x4# }`), can be in flat
-  arrays, no heap allocation for the vector itself.
-- **Boxed** (no suffix): heap-allocated when passed to non-inlined
-  functions (storing one, `global_ref := v`, allocates), may generate
-  unaligned load/store, easier to use in polymorphic code. Boxed
-  vectors use tag 0 in the block header (amd64 and arm64): code that
-  inspects vector block tags via `Obj.tag` or by reading the header
-  directly will observe that value.
+  records (`type vec4 = { data : float32x4# }`) and in flat arrays.
+  The vector itself is never heap-allocated.
+- **Boxed** (no suffix): heap-allocated when passed to a non-inlined
+  function (storing one, `global_ref := v`, allocates). May generate
+  unaligned load/store. Easier to use in polymorphic code. A boxed
+  vector has tag 0 in its block header (amd64 and arm64); `Obj.tag` or
+  a direct header read sees that value.
 - The library modules work on the **unboxed** types
   (`Float32x4.t = float32x4#`); convert with `Float32x4.box` / `unbox`.
-- Arrays of unboxed pairs of `vec128` are allowed, laid out as flat
-  pairs: `#(int32x4# * int32x4#) array`.
+- An array of unboxed `vec128` pairs is allowed and is laid out as
+  flat pairs: `#(int32x4# * int32x4#) array`.
 
 ## Library Setup
 
 The opam package is `ocaml_simd` (at `v0.18~preview.133.03+642` it
-declares `conflicts: "oxcaml-compiler" {< "5.4.0-ox9"}`). The
-libraries you use, referenced by public name in dune:
+declares `conflicts: "oxcaml-compiler" {< "5.4.0-ox9"}`). Reference
+its libraries by public name in dune:
 
 ```lisp
 (libraries ocaml_simd.sse)            ; module Ocaml_simd_sse (128-bit)
@@ -72,20 +71,19 @@ opam packages, and nothing to `open` for the ppx. Both libraries are
 
 **`open` shadows Stdlib modules.** `Ocaml_simd_sse` exports its own
 `Int16`, `Int32`, `Int64` and `String` (scalar intrinsics such as
-`Int64.count_set_bits`, and the SSE4.2 string comparisons); `Ocaml_simd_avx`
+`Int64.count_set_bits`, and the SSE4.2 string comparisons). `Ocaml_simd_avx`
 exports `Float32`, `Float64`, `Int16`, `Int32`, `Int64`. After
-`open Ocaml_simd_sse`, `String.make` is `Unbound value String.make` —
-write `Stdlib.String.…` / `Stdlib.Int64.…`, or don't open the library
+`open Ocaml_simd_sse`, `String.make` is `Unbound value String.make`.
+Write `Stdlib.String.…` / `Stdlib.Int64.…`, or do not open the library
 and alias the vector modules you need
 (`module Float32x4 = Ocaml_simd_sse.Float32x4`).
 
-**arm64: the opam package does not build as released.**
+**arm64: the released opam package does not build.**
 `opam install ocaml_simd` (`v0.18~preview.133.03+642`) fails on arm64
-with `sse_stubs.c: fatal error: 'simde/x86/sse.h' file not found`: the
+with `sse_stubs.c: fatal error: 'simde/x86/sse.h' file not found`. The
 arm64 C stubs include the vendored `simde` headers, which the build
-does not put on the include path. Pointing the C compiler at the
-headers in opam's own build directory gets it installed (checked on
-macOS arm64):
+leaves off the include path. Point the C compiler at the headers in
+opam's own build directory to install it (checked on macOS arm64):
 
 ```sh
 CPATH="$(opam var prefix)/.opam-switch/build/ocaml_simd.v0.18~preview.133.03+642/simde" \
@@ -124,10 +122,10 @@ let last = Float32x4.extract ~idx:#3L v
 let first = Float32x4.extract0 v            (* : float32_u *)
 ```
 
-`set` takes one unboxed scalar per lane — `float32_u` for `Float32x4`,
-`float#` for `Float64x2`, `int32_u` for `Int32x4`, etc. Passing boxed
-literals (`Float32x4.set 1.0 2.0 3.0 4.0`) is a type error. There is
-no `broadcast` (use `set1`) and no `of_tuple`.
+`set` takes one unboxed scalar per lane: `float32_u` for `Float32x4`,
+`float#` for `Float64x2`, `int32_u` for `Int32x4`, etc. Boxed literals
+(`Float32x4.set 1.0 2.0 3.0 4.0`) are a type error. There is no
+`broadcast` (use `set1`) and no `of_tuple`.
 
 ### Arithmetic, Min/Max, Comparisons
 
@@ -220,11 +218,10 @@ let lo = Int32x8.extract_lane0 j
 
 ## Shuffles and Blends
 
-Shuffle/blend/permute selectors must be compile-time constants; the
-`ocaml_simd.ppx` rewriter builds them (`[%shuffle …]`, `[%blend …]`,
+Shuffle, blend and permute selectors must be compile-time constants.
+The `ocaml_simd.ppx` rewriter builds them (`[%shuffle …]`, `[%blend …]`,
 `[%permute …]`). Shuffle and blend are compiler builtins on **amd64
-only**; on arm64 the same calls work but go through the library's C
-stubs.
+only**. On arm64 the same calls work through the library's C stubs.
 
 ```ocaml
 let v = Float32x4.set #1.0s #2.0s #3.0s #4.0s
@@ -245,8 +242,7 @@ let b = Float32x4.set #5.0s #6.0s #7.0s #8.0s
 let blended = Float32x4.blend [%blend 0, 1, 0, 1] a b
 ```
 
-For a runtime (non-constant) choice use `Float32x4.select mask
-~fail ~pass`.
+For a runtime choice, use `Float32x4.select mask ~fail ~pass`.
 
 ## Load and Store
 
@@ -269,15 +265,15 @@ let fa = Float.Array.make 8 0.0
 let v3 = Float64x2.Floatarray.get fa ~idx:0
 ```
 
-Each vector module exposes the accessors that make sense for it:
+Each vector module has the accessors that fit its lanes:
 `Float64x2.Floatarray` / `Float_u_array`, `Float32x4.Float32_u_array`,
-`Int32x4.Int32_u_array`, `Int8x16.Int8_u_array`, … (with `unsafe_get`
-/ `unsafe_set` variants, and `Int8_u` … `Nativeint_u` submodules for
-other index types).
+`Int32x4.Int32_u_array`, `Int8x16.Int8_u_array`, etc. They have
+`unsafe_get` / `unsafe_set` variants, and `Int8_u` to `Nativeint_u`
+submodules for other index types.
 
-**SIMD access to plain `float array` / `float iarray` does not exist**
+**There is no SIMD access to plain `float array` / `float iarray`**
 (it cannot work under `--disable-flat-float-array`). There is no
-`Float_array` accessor module, and the compiler primitives
+`Float_array` accessor module. The compiler primitives
 `%caml_float_array_get128/set128` (and the 256/512-bit, `u`, `#` and
 `_indexed_by_*` variants) are gone:
 
@@ -286,7 +282,7 @@ external get : float array -> int -> float64x2 = "%caml_float_array_get128"
 Error: Unknown builtin primitive %caml_float_array_get128
 ```
 
-The surviving array families, each for 128/256/512 bits, safe/`u`,
+The array families that remain, each for 128/256/512 bits, safe/`u`,
 boxed/`#` result and six index kinds:
 
 | Array type | Primitive stem |
@@ -301,8 +297,8 @@ boxed/`#` result and six index kinds:
 | `int8# array` | `%caml_untagged_int8_array_get128` |
 | `nativeint_u array` | `%caml_unboxed_nativeint_array_get128` |
 
-**Primitive-name strings keep their `#`** even though the *types* were
-renamed: the index-typed variants are still spelled
+**Primitive-name strings keep their `#`**, although the *types* were
+renamed. The index-typed variants are still spelled
 `_indexed_by_int32#` etc., and `#` still marks an unboxed result.
 
 ```ocaml
@@ -347,8 +343,8 @@ A malloc-backed bigstring is 16-byte aligned, so aligned access at
 
 ### Process Array in Chunks
 
-The stdlib `Array.length` / `get` / `set` only accept `value`
-elements, so on a `float# array` use Base (`open Base`, whose `Array`
+The stdlib `Array.length` / `get` / `set` accept only `value`
+elements. On a `float# array`, use Base (`open Base`, whose `Array`
 accessors are layout-polymorphic) or declare layout-poly externals:
 
 ```ocaml
@@ -378,17 +374,16 @@ let process_array (arr : float# array) : unit =
 
 ## Raw Compiler Builtins
 
-Normally you call builtins through the `ocaml_simd` libraries. A
-builtin is an `external` with `[@@builtin]`, a bytecode stub name
-(may be `""`) and the builtin name (`caml_`-prefixed). The builtin
-name is still referenced as a native symbol, so it must resolve at
-link time (`ocaml_simd` and the compiler tests define a dummy C
-function per builtin).
+Call builtins through the `ocaml_simd` libraries. A builtin is an
+`external` with `[@@builtin]`, a bytecode stub name (may be `""`) and
+the builtin name (`caml_`-prefixed). The builtin name is still a
+native symbol, so it must resolve at link time (`ocaml_simd` and the
+compiler tests define a dummy C function per builtin).
 
 ### Load/Store Intrinsics
 
-Raw loads/stores take a **raw address** (`nativeint_u`), not `bytes`
-(the library wraps these as `Float32x4.Raw.aligned_load` etc.):
+Raw loads and stores take a **raw address** (`nativeint_u`), not
+`bytes`. The library wraps them as `Float32x4.Raw.aligned_load` etc.:
 
 ```ocaml
 type addr = nativeint_u
@@ -413,9 +408,9 @@ Also: `caml_sse_vec128_store_unaligned`,
 
 ### AVX2 Gather Intrinsics
 
-Gathers load multiple values from non-contiguous memory addresses.
-They are named by lane width × index width — there are no float-typed
-gathers (reinterpret lanes as needed):
+A gather loads several values from non-contiguous addresses. Gathers
+are named by lane width × index width. There are no float-typed
+gathers: reinterpret the lanes.
 
 ```ocaml
 (* vec{128,256}_gather{32,64}_index{32,64} *)
@@ -430,7 +425,7 @@ external vec128_gather32_index32
 
 ### BMI/BMI2 Intrinsics
 
-Bit manipulation instructions, available for `int32` and `int64`
+Bit manipulation instructions for `int32` and `int64`
 (`[@@unboxed]`, or directly on `int32_u` / `int64_u`):
 
 ```ocaml
@@ -472,16 +467,15 @@ external add_int128
 
 ## AVX-512 (`-extension simd_beta`)
 
-AVX-512 support is **types and plumbing only**: you can declare,
-store, load and pass 512-bit vectors and masks, but there are
-**no AVX-512 intrinsics** (no `caml_avx512_*` builtin) and no 512-bit
-modules in `ocaml_simd`. Real work on these values must go through C
-stubs.
+AVX-512 support covers **types and plumbing only**. You can declare,
+store, load and pass 512-bit vectors and masks. There are **no AVX-512
+intrinsics** (no `caml_avx512_*` builtin) and no 512-bit modules in
+`ocaml_simd`, so any computation on these values goes through C stubs.
 
 | Item | How to get it |
 |------|---------------|
 | `int8x64 int16x32 int32x16 int64x8 float16x32 float32x16 float64x8` (+ `#` versions) | `-extension simd_beta` (was `simd_alpha` on minus-39) |
-| `mask` (boxed), `mask#` (unboxed; k0–k7, 64 bits) | `-extension simd_beta` |
+| `mask` (boxed), `mask#` (unboxed; k0 to k7, 64 bits) | `-extension simd_beta` |
 | kinds `vec512`, `mask` | always available |
 
 Without the flag: `Error: Unbound type constructor int8x64`.
@@ -519,12 +513,12 @@ external v_get : int64x8# array -> int -> int64x8# = "%array_safe_get"
   `%array_safe_get` / `%array_safe_set` / `%array_length` primitives.
 - **Backend flags (amd64 only)**: `-favx512f`, `-favx512dq`,
   `-favx512cd`, `-favx512bw`, `-favx512vl` (and `-fno-…`). They imply
-  each other and AVX2, and are **off by default** regardless of the
-  build host. On arm64 the flags do not exist
+  each other and AVX2, and are **off by default** on every build host.
+  On arm64 the flags do not exist
   (`ocamlopt: unknown option '-favx512f'`).
 - **C stubs**: `(int64x8[@unboxed])`, `(mask[@unboxed])` and the bare
   `int64x8#` / `mask#` types are accepted in externals. Masks cross
-  the C ABI in general-purpose registers (`__mmask8` … `__mmask64`).
+  the C ABI in general-purpose registers (`__mmask8` to `__mmask64`).
   `caml/simd.h` provides, under `ARCH_AVX512` (`__AVX512F__`):
   `Vec512_val` / `Vec512_vald` / `Vec512_vali`, `Store_vec512_val*`,
   `caml_copy_vec512` / `512d` / `512i` (compile the C with
@@ -571,7 +565,7 @@ CAMLprim value boxed_avx_process(value v) {
 ```
 
 On arm64 the same pattern works with `<arm_neon.h>` types
-(`float32x4_t`, `float64x2_t`, …); `caml/simd.h` provides
+(`float32x4_t`, `float64x2_t`, etc.). `caml/simd.h` provides
 `Vec128_val*` / `caml_copy_vec128*` under `__ARM_NEON`.
 
 ## arm64 / NEON Status
@@ -596,50 +590,49 @@ On arm64 the same pattern works with `<arm_neon.h>` types
   ```
 
 - **`ocaml_simd` works on arm64, both `ocaml_simd.sse` and
-  `ocaml_simd.avx`** (once installed — see "Library Setup" for the
-  opam build failure). Roughly 120 of its externals name an arm64
+  `ocaml_simd.avx`**, once installed (see "Library Setup" for the
+  opam build failure). About 120 of its externals name an arm64
   builtin (`[@@builtin (amd64, "caml_sse_float32x4_add") (arm64,
-  "caml_neon_float32x4_add")]`); nearly 600 are
-  `[@@builtin amd64]`, which on arm64 means an ordinary `[@@noalloc]`
-  C call into stubs implemented with the vendored `simde`. That
-  covers `shuffle`, `blend`, gathers and every
-  256-bit operation: results are correct, but each such operation is
-  a function call rather than one instruction.
+  "caml_neon_float32x4_add")]`). Nearly 600 are
+  `[@@builtin amd64]`, which on arm64 is an ordinary `[@@noalloc]`
+  C call into stubs built on the vendored `simde`. That covers
+  `shuffle`, `blend`, gathers and every 256-bit operation: results are
+  correct, but each such operation is a function call, not one
+  instruction.
 - **256-bit vectors are lowered to tuples** during codegen (bridged by
   `Preinterpret_boxed_vector_as_tuple` /
-  `Preinterpret_tuple_as_boxed_vector`): they compile and run, but at
-  a representation cost and with no native 256-bit instructions —
-  prefer 128-bit operations where arm64 performance matters.
-- **Unboxed 512-bit vectors and `mask#` crash the arm64 backend** for
+  `Preinterpret_tuple_as_boxed_vector`). They compile and run, at a
+  representation cost and with no native 256-bit instructions. Prefer
+  128-bit operations where arm64 performance matters.
+- **Unboxed 512-bit vectors and `mask#` crash the arm64 backend** in
   any function that takes, returns or stores one (`Fatal error:
-  arm64: got 256/512 bit vector or mask`), and so does calling a
-  512-bit or mask load/store `%` primitive, even with a boxed result.
-  Type declarations, `external` declarations and passing boxed values
+  arm64: got 256/512 bit vector or mask`). So does a call to a 512-bit
+  or mask load/store `%` primitive, even with a boxed result. Type
+  declarations, `external` declarations and passing boxed values
   around are fine.
 
 ## CPU Features, Limitations, Performance
 
-AVX/AVX2 availability is a **compile-time** property of the compiler
-build (`Config.has_avx` / `Config.has_avx2`), not a runtime check —
-there is no `caml_has_avx` runtime primitive. Binaries built with AVX
-enabled assume the target CPU supports it; select SSE-vs-AVX
-implementations when building, not at runtime. On amd64 each
-extension has a per-compilation `-f<ext>` / `-fno-<ext>` flag
-(`-fpopcnt`, `-flzcnt`, `-fsse3`, `-fssse3`, `-fsse41`, `-fsse42`,
-`-fclmul`, `-fbmi`, `-fbmi2`, `-favx`, `-favx2`, `-ff16c`, `-ffma`,
-`-favx512f` …); the Haswell-level ones default to what the compiler
-was configured with, and the AVX-512 ones are never on by default.
+AVX/AVX2 availability is fixed when the compiler is built
+(`Config.has_avx` / `Config.has_avx2`). There is no runtime check and
+no `caml_has_avx` runtime primitive. A binary built with AVX assumes
+the target CPU has it, so choose between SSE and AVX code at build
+time. On amd64 each extension has a per-compilation `-f<ext>` /
+`-fno-<ext>` flag (`-fpopcnt`, `-flzcnt`, `-fsse3`, `-fssse3`,
+`-fsse41`, `-fsse42`, `-fclmul`, `-fbmi`, `-fbmi2`, `-favx`, `-favx2`,
+`-ff16c`, `-ffma`, `-favx512f`, etc.). The Haswell-level ones default to
+the compiler's configuration; the AVX-512 ones are never on by
+default.
 
-- Requires SSE2 minimum, AVX/AVX2 for 256-bit on x86
-- BMI/BMI2 require specific CPU support (Haswell+)
-- No auto-vectorization (explicit SIMD required)
-- Alignment not automatically guaranteed; align data for better
-  load/store performance
-- Use unboxed vectors (`#` suffix) in hot loops, process in chunks
-  matching the vector width, and put `[@inline always]` on small SIMD
-  functions
-- Avoid horizontal operations when possible (they're slower)
-- Prefer AVX2 for 256-bit operations when available
+- x86 needs SSE2 at least, and AVX/AVX2 for 256-bit.
+- BMI/BMI2 need a Haswell or later CPU.
+- There is no auto-vectorization: write the SIMD explicitly.
+- Alignment is not guaranteed: align data for faster loads and stores.
+- In hot loops, use unboxed vectors (`#` suffix), process chunks of
+  the vector width, and put `[@inline always]` on small SIMD
+  functions.
+- Avoid horizontal operations where you can; they are slower.
+- Prefer AVX2 for 256-bit operations when available.
 
-See also: [SKILL-UNBOXED.md](SKILL-UNBOXED.md) for unboxed types,
-[SKILL-ZERO-ALLOC.md](SKILL-ZERO-ALLOC.md) for allocation-free SIMD code.
+See [SKILL-UNBOXED.md](SKILL-UNBOXED.md) for unboxed types and
+[SKILL-ZERO-ALLOC.md](SKILL-ZERO-ALLOC.md) for SIMD code that does not allocate.
