@@ -3,7 +3,7 @@ name: jsont
 description: "JSON type-safe encoding and decoding using the OCaml jsont library. Use when Claude needs to: define typed JSON codecs for OCaml record types, parse JSON strings to OCaml values, or serialize OCaml values to JSON, or work with nested JSON structures"
 ---
 
-# Jsont JSON Encoding/Decoding
+# JSON encoding and decoding with jsont
 
 ## Dependencies
 
@@ -11,11 +11,12 @@ description: "JSON type-safe encoding and decoding using the OCaml jsont library
 (libraries jsont jsont.bytesrw)
 ```
 
-## Core Patterns
+## Patterns
 
-### Simple Object Codec
+### Object codec
 
-Map a JSON object to an OCaml record using `Jsont.Object.map` with `mem` for required fields:
+Map a JSON object to an OCaml record with `Jsont.Object.map`, and a required
+field with `mem`:
 
 ```ocaml
 type header = {
@@ -33,9 +34,9 @@ let header_codec =
   |> Jsont.Object.finish
 ```
 
-### Optional Fields
+### Optional fields
 
-Use `opt_mem` for optional JSON fields. The constructor receives `'a option`:
+`opt_mem` reads an optional field. The constructor receives an `'a option`:
 
 ```ocaml
 type config = {
@@ -52,9 +53,9 @@ let config_codec =
   |> Jsont.Object.finish
 ```
 
-### Skip Unknown Fields
+### Unknown fields
 
-Use `skip_unknown` before `finish` to ignore extra JSON fields (tolerant parsing):
+`skip_unknown` before `finish` ignores extra JSON fields:
 
 ```ocaml
 let tolerant_codec =
@@ -64,9 +65,9 @@ let tolerant_codec =
   |> Jsont.Object.finish
 ```
 
-### Nested Objects
+### Nested objects
 
-Compose codecs for nested structures:
+Compose codecs:
 
 ```ocaml
 type request = { header : header; payload : payload }
@@ -80,7 +81,7 @@ let request_codec payload_codec =
 
 ### Lists
 
-Use `Jsont.list` for JSON arrays:
+`Jsont.list` maps a JSON array:
 
 ```ocaml
 type response = { items : item list }
@@ -91,9 +92,9 @@ let response_codec =
   |> Jsont.Object.finish
 ```
 
-### String Maps
+### String maps
 
-Use `Jsont.Object.as_string_map` for objects with dynamic keys:
+`Jsont.Object.as_string_map` maps an object with dynamic keys:
 
 ```ocaml
 module String_map = Map.Make(String)
@@ -105,9 +106,9 @@ let string_map_codec = Jsont.Object.as_string_map Jsont.string
 let groups_codec = Jsont.Object.as_string_map (Jsont.list item_codec)
 ```
 
-### Empty Object
+### Empty object
 
-For payloads that don't carry data:
+For a payload with no data:
 
 ```ocaml
 let empty_payload_codec : unit Jsont.t =
@@ -116,9 +117,9 @@ let empty_payload_codec : unit Jsont.t =
   |> Jsont.Object.finish
 ```
 
-### Custom Value Mapping
+### Custom value mapping
 
-Use `Jsont.map` to transform between types:
+`Jsont.map` converts between types:
 
 ```ocaml
 type device_type = Sonos | Meross | Other
@@ -130,9 +131,9 @@ let device_from_string =
     Jsont.string
 ```
 
-### Polymorphic Decoding with `any`
+### Several JSON shapes with `any`
 
-Handle multiple JSON shapes for backwards compatibility:
+`Jsont.any` accepts several JSON shapes, for backwards compatibility:
 
 ```ocaml
 (* Device can be string (old format) or object (new format) *)
@@ -144,9 +145,9 @@ let device_compat_codec =
     ()
 ```
 
-### Null Values
+### Null values
 
-Use `Jsont.null` for endpoints returning null:
+`Jsont.null` reads an endpoint that returns null:
 
 ```ocaml
 (* For DELETE endpoints that return null on success *)
@@ -156,7 +157,7 @@ match delete http ~sw token endpoint (Jsont.null ()) with
 
 ### Generic JSON
 
-Use `Jsont.json` to preserve arbitrary JSON:
+`Jsont.json` keeps any JSON value as it is:
 
 ```ocaml
 type characteristic = {
@@ -171,9 +172,9 @@ let char_codec =
   |> Jsont.Object.finish
 ```
 
-## Encoding and Decoding
+## Encoding and decoding
 
-Use `Jsont_bytesrw` for string-based encoding/decoding:
+`Jsont_bytesrw` encodes to and decodes from strings:
 
 ```ocaml
 (* Decode JSON string to OCaml value *)
@@ -196,9 +197,9 @@ match Jsont_bytesrw.encode_string config_codec config with
 | Error _ -> (* handle error *)
 ```
 
-## Common Helpers
+## Helpers
 
-Define module-level helpers for cleaner code:
+Define the helpers once, at module level:
 
 ```ocaml
 let decode codec s = Jsont_bytesrw.decode_string codec s
@@ -209,7 +210,7 @@ let encode codec v =
   | Error _ -> ""
 ```
 
-## Base Types Reference
+## Base types
 
 | OCaml Type | Jsont Codec | JSON Type |
 |------------|-------------|-----------|
@@ -222,11 +223,11 @@ let encode codec v =
 | `unit` | `Jsont.null ()` | null |
 | generic | `Jsont.json` | any JSON |
 
-## Good and Bad Examples
+## Good and bad examples
 
 ### Missing `~kind`
 
-**Bad**: No kind makes error messages unhelpful
+**Bad**: without a kind, an error does not say where it happened
 ```ocaml
 let config_codec =
   Jsont.Object.map (fun name -> { name })  (* No ~kind *)
@@ -235,7 +236,7 @@ let config_codec =
 (* Error: "expected string" - but where? *)
 ```
 
-**Good**: Descriptive kind for clear errors
+**Good**: a kind names the object in the error
 ```ocaml
 let config_codec =
   Jsont.Object.map ~kind:"config" (fun name -> { name })
@@ -244,9 +245,9 @@ let config_codec =
 (* Error: "config: expected string for member 'name'" *)
 ```
 
-### Strict vs Tolerant Parsing
+### Strict and tolerant parsing
 
-**Bad**: Strict parsing breaks when API adds fields
+**Bad**: strict parsing breaks when the API adds a field
 ```ocaml
 (* API adds "created_at" field, your code breaks *)
 let user_codec =
@@ -256,7 +257,7 @@ let user_codec =
   |> Jsont.Object.finish  (* No skip_unknown! *)
 ```
 
-**Good**: Tolerant parsing ignores unknown fields
+**Good**: tolerant parsing ignores unknown fields
 ```ocaml
 let user_codec =
   Jsont.Object.map ~kind:"user" (fun id name -> { id; name })
@@ -266,9 +267,9 @@ let user_codec =
   |> Jsont.Object.finish
 ```
 
-### Handling Optional Fields
+### Optional fields
 
-**Bad**: Nullable field without default causes runtime errors
+**Bad**: a required member fails to decode when the field is missing
 ```ocaml
 (* Field missing → decode fails *)
 let config_codec =
@@ -277,7 +278,7 @@ let config_codec =
   |> Jsont.Object.finish
 ```
 
-**Good**: Use `opt_mem` with sensible default
+**Good**: `opt_mem` with a default
 ```ocaml
 let config_codec =
   Jsont.Object.map ~kind:"config"
@@ -286,9 +287,9 @@ let config_codec =
   |> Jsont.Object.finish
 ```
 
-### Codec Composition
+### Codec composition
 
-**Bad**: Monolithic codec with duplicated patterns
+**Bad**: one large codec that repeats patterns
 ```ocaml
 let request_codec =
   Jsont.Object.map ~kind:"request"
@@ -300,7 +301,7 @@ let request_codec =
   (* ... lots more fields mixed together *)
 ```
 
-**Good**: Compose small, reusable codecs
+**Good**: small codecs, composed
 ```ocaml
 let header_codec =
   Jsont.Object.map ~kind:"header"
@@ -317,9 +318,9 @@ let request_codec =
   |> Jsont.Object.finish
 ```
 
-### Encoding Error Handling
+### Encoding errors
 
-**Bad**: Silently returning empty object on error
+**Bad**: returning an empty object on error hides the error
 ```ocaml
 let encode codec v =
   match Jsont_bytesrw.encode_string codec v with
@@ -327,7 +328,7 @@ let encode codec v =
   | Error _ -> "{}"  (* Hides the error! *)
 ```
 
-**Good**: Propagate or log encoding errors
+**Good**: return or log the error
 ```ocaml
 let encode codec v =
   match Jsont_bytesrw.encode_string codec v with
@@ -337,10 +338,10 @@ let encode codec v =
       Error (`Encode_error e)
 ```
 
-## Best Practices
+## Rules
 
-1. **Always use `~kind`**: Provide descriptive kind names for better error messages
-2. **Use `skip_unknown` for external APIs**: Be tolerant of extra fields from third-party services
-3. **Prefer `opt_mem` with defaults**: Handle missing fields gracefully with `Option.value ~default:`
-4. **Compose small codecs**: Build complex structures from simple, reusable codecs
-5. **Define helper functions**: Create `decode`/`encode` helpers at module level for cleaner usage
+1. **Always pass `~kind`**, so that errors name the object.
+2. **Use `skip_unknown` for external APIs**: accept extra fields from third-party services.
+3. **Use `opt_mem` with a default** (`Option.value ~default:`) for a field that may be missing.
+4. **Compose small codecs** into larger ones.
+5. **Define `decode`/`encode` helpers** at module level.
