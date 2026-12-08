@@ -3,9 +3,9 @@ name: progress
 description: "Terminal progress bars and spinners using the OCaml progress library. Use when Claude needs to: (1) Add progress bars to long-running CLI operations, (2) Show download/upload progress with bytes and speed, (3) Create multi-line progress displays, (4) Integrate progress reporting with Eio concurrency"
 ---
 
-# OCaml Progress Library
+# OCaml progress library
 
-The `progress` library provides beautiful terminal progress bars, spinners, and multi-line displays for CLI applications.
+The `progress` library draws terminal progress bars, spinners and multi-line displays for CLI applications.
 
 ## Installation
 
@@ -16,13 +16,13 @@ Add to `dune-project`:
  (progress (>= 0.4)))
 ```
 
-Add to library/executable `dune`:
+Add to the library or executable `dune`:
 
 ```lisp
 (libraries progress)
 ```
 
-## Core Concepts
+## Types
 
 | Type | Purpose |
 |------|---------|
@@ -31,7 +31,7 @@ Add to library/executable `dune`:
 | `Progress.Display.t` | Active display that can be updated |
 | `Progress.Reporter.t` | Handle to report progress to a line |
 
-## Basic Progress Bar
+## Progress bar
 
 ```ocaml
 open Progress
@@ -55,9 +55,9 @@ Output:
 ⠋ [████████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░] 12/50
 ```
 
-## Progress Bar with Bytes and Speed
+## Bytes and speed
 
-For downloads/uploads, use `Int63` for large file sizes:
+For downloads and uploads, use `Int63` for large file sizes:
 
 ```ocaml
 open Progress
@@ -88,9 +88,9 @@ Output:
 Downloading...       12.5 MiB  2.3 MiB/s [██████████░░░░░░░░░░░░░░░░░░░░]  42%
 ```
 
-## Multi-Line Progress Display
+## Several lines
 
-For operations with multiple concurrent tasks:
+For several concurrent tasks:
 
 ```ocaml
 open Progress
@@ -107,9 +107,7 @@ let multi_download files =
     ) reporters files)
 ```
 
-## Dynamic Line Addition
-
-Add lines dynamically during execution:
+## Adding lines at run time
 
 ```ocaml
 open Progress
@@ -133,9 +131,9 @@ let finalise t =
   Display.finalise t.display
 ```
 
-## Custom Colors
+## Colors
 
-Use hex colors for branded progress bars:
+Set bar colors in hex:
 
 ```ocaml
 open Progress
@@ -166,7 +164,7 @@ let colored_bar ~index ~total message =
 
 ## Spinners
 
-For indeterminate operations:
+For an operation of unknown length:
 
 ```ocaml
 open Progress
@@ -181,9 +179,9 @@ let () =
     connect_to_server ())
 ```
 
-## Integration with Eio
+## Eio
 
-For async progress updates, use a stream to communicate between fibers:
+Send progress updates from other fibers through a stream:
 
 ```ocaml
 open Progress
@@ -225,7 +223,7 @@ let finalise t =
   Display.finalise t.display
 ```
 
-## Line Components Reference
+## Line components
 
 | Component | Description |
 |-----------|-------------|
@@ -245,7 +243,7 @@ let finalise t =
 | `list lines` | Combine multiple components |
 | `(++)` | Infix combine: `a ++ b` |
 
-## Bar Styles
+## Bar styles
 
 ```ocaml
 (* UTF-8 style (default, looks best) *)
@@ -261,7 +259,7 @@ Line.bar ~style:`UTF8 ~width:(`Fixed 50) total
 Line.bar ~style:`UTF8 ~width:(`Expand) total  (* fill available space *)
 ```
 
-## Complete CLI Example
+## CLI example
 
 ```ocaml
 open Cmdliner
@@ -295,13 +293,13 @@ let cmd =
   Cmd.v info Term.(const download_files $ files_arg)
 ```
 
-## Tips
+## Rules
 
-1. **Use `Int63` for bytes** - Regular `int` overflows at 2GB on 32-bit systems
-2. **Fork display updates** - With Eio, run display in separate fiber
-3. **Finalise reporters** - Always call `Reporter.finalise` when done
-4. **Check terminal width** - Use `(`Expand)` for responsive bars
-5. **Provide fallback** - Disable progress when stdout isn't a TTY:
+1. **Use `Int63` for bytes**: a plain `int` overflows at 2GB on 32-bit systems.
+2. **Fork display updates**: with Eio, run the display in its own fiber.
+3. **Finalise reporters**: always call `Reporter.finalise` when done.
+4. **Fit the terminal width**: use `(`Expand)` so the bar resizes.
+5. **Fall back**: disable progress when stdout is not a TTY:
 
 ```ocaml
 let with_progress ~enabled bar f =
