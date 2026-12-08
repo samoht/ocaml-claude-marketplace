@@ -3,20 +3,20 @@ name: effects
 description: "OCaml 5 algebraic effects design patterns. Use when Claude needs to: (1) Design APIs that interact with effect-based schedulers, (2) Decide between effects vs exceptions, (3) Integrate libraries with Eio or affect, (4) Handle suspension vs error cases in streaming code, (5) Understand the layered effect design principle"
 ---
 
-# OCaml 5 Effects Design
+# OCaml 5 effects design
 
-## Core Principle
+## The rule
 
-**Effects for control flow, exceptions for errors.**
+**Use effects for control flow and exceptions for errors.**
 
 | Concern | Mechanism | Example |
 |---------|-----------|---------|
 | Suspension (wait for data) | Effects | `perform Block`, `perform Yield` |
 | Error (EOF, malformed) | Exceptions | `raise End_of_file`, `Invalid_argument` |
 
-## Layered Design
+## Layers
 
-Effects should be handled at the **source level**, not in protocol parsers:
+Handle effects at the **source**, never in a protocol parser:
 
 ```
 Application
@@ -30,17 +30,17 @@ Source (Eio flow, affect fd, Unix fd)
 Effect handler (Eio scheduler, affect runtime)
 ```
 
-### Why This Matters
+Why:
 
-- **Parsers stay pure**: No effect dependencies, easy to test
-- **Sources control blocking**: Handler decides wait vs fail vs timeout
-- **Composability**: Same parser works with any effect system
+- **Parsers stay pure**: they depend on no effect, so they are easy to test.
+- **Sources control blocking**: the handler decides to wait, fail or time out.
+- **One parser fits every effect system.**
 
-## Effect Libraries
+## Effect libraries
 
 ### Eio
 
-Effects are internal to the scheduler. User code looks synchronous:
+The scheduler's effects are internal, so user code looks synchronous:
 
 ```ocaml
 (* Reading blocks via internal effects *)
@@ -67,7 +67,7 @@ type 'a block = {
 
 ### bytesrw
 
-Effect-agnostic streaming. The pull function you provide can perform any effects:
+Streaming with no effects of its own. The pull function you give it may perform any effect:
 
 ```ocaml
 (* bytesrw just calls your function *)
@@ -78,9 +78,9 @@ let reader = Bytesrw.Bytes.Reader.make my_pull_fn
 (* bytesrw doesn't care - it just calls the function *)
 ```
 
-## Integration Pattern
+## Wiring a source to a parser
 
-Wire effect-performing sources to effect-agnostic libraries:
+Connect a source that performs effects to a library that performs none:
 
 ```ocaml
 (* With Eio *)
@@ -98,24 +98,23 @@ let reader = Bytesrw.Bytes.Reader.make pull in
 parse (Binary.Reader.of_reader reader)
 ```
 
-## When EOF Is Reached
+## End of data
 
-`Slice.eod` from bytesrw means **final EOF** - no more data will ever come.
+`Slice.eod` from bytesrw means **final EOF**: no more data will ever come.
+It never means "data not ready" or "try again later", because the source has
+already waited through its effects in the pull function. The parser raises an
+exception, since EOF is an error there.
 
-- Not "data not ready" (that's handled by effects in pull function)
-- Not "try again later" (source already waited via effects)
-- Parser should raise exception (EOF is an error condition)
+## What not to do
 
-## Anti-Patterns
-
-**Don't**: Define `Await` effect in protocol parsers
+**Don't** define an `Await` effect in a protocol parser:
 ```ocaml
 (* WRONG - parser shouldn't know about suspension *)
 let get_byte t =
   if no_data then perform Await; ...
 ```
 
-**Do**: Let the source handle suspension
+**Do** let the source handle suspension:
 ```ocaml
 (* RIGHT - parser just reads, source handles waiting *)
 let get_byte t =
