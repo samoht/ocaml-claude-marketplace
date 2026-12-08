@@ -3,13 +3,13 @@ name: testing
 description: Testing strategies for OCaml libraries. Use when discussing tests, alcotest, eio mocks, test structure, or test-driven development in OCaml projects.
 ---
 
-# OCaml Testing
+# OCaml testing
 
-## Test Directory Structure
+## Layout
 
-Use `test/` directory with:
-- `test.ml` - Main runner controlling initialization order
-- `test_x.ml` - One file per module `x.ml` being tested, exports `suite`
+Put tests in `test/`:
+- `test.ml`: the main runner. It controls the initialization order.
+- `test_x.ml`: one file per module `x.ml`. It exports `suite`.
 
 ```
 lib/
@@ -22,9 +22,9 @@ test/
 └── test_bar.ml
 ```
 
-For single-module libraries, a single `test_foo.ml` as runner is acceptable.
+A library with one module may use `test_foo.ml` as its runner.
 
-## Dune Configuration
+## Dune
 
 ```dune
 (test
@@ -32,9 +32,9 @@ For single-module libraries, a single `test_foo.ml` as runner is acceptable.
  (libraries mylib alcotest logs logs.fmt fmt.tty))
 ```
 
-## Main Runner Pattern (test.ml)
+## The main runner (test.ml)
 
-The main `test.ml` controls initialization order for side effects:
+`test.ml` fixes the order of side effects:
 
 ```ocaml
 (* 1. Initialize RNG before any test module is loaded *)
@@ -49,16 +49,17 @@ let () = Logs.set_level (Some Logs.Debug)
 let () = Alcotest.run "mylib" Test_foo.suite
 ```
 
-For multiple modules:
+With several modules:
 
 ```ocaml
 let () = Crypto_rng_unix.use_default ()
 let () = Alcotest.run "mylib" (Test_foo.suite @ Test_bar.suite)
 ```
 
-## Module Test File Pattern (test_x.ml)
+## A module's test file (test_x.ml)
 
-Each module exports a `suite` value. **Do not initialize RNG or run Alcotest here.**
+Each test file exports a `suite` value. **Never initialize the RNG or run
+Alcotest there.**
 
 ```ocaml
 (** Tests for Foo module. *)
@@ -81,9 +82,9 @@ let suite =
   ]
 ```
 
-## Lazy State for Module-Level Values
+## Module-level values that need the RNG
 
-If a test module needs RNG at load time, use lazy evaluation:
+Make them lazy:
 
 ```ocaml
 let key = lazy (Crypto_rng.generate 32)
@@ -94,11 +95,11 @@ let test_encrypt () =
   ...
 ```
 
-This defers RNG use until tests actually run, after `test.ml` initializes the RNG.
+The RNG is then used only when the tests run, after `test.ml` has initialized it.
 
-## Alcotest Patterns
+## Alcotest
 
-### Custom Testables
+### Custom testables
 
 ```ocaml
 let result_testable ok_t =
@@ -108,7 +109,7 @@ let my_type_testable =
   Alcotest.testable My_type.pp My_type.equal
 ```
 
-### Common Checks
+### Checks
 
 ```ocaml
 Alcotest.(check int) "count" 42 actual
@@ -119,7 +120,7 @@ Alcotest.(check (option string)) "maybe" (Some "x") actual
 Alcotest.(check (result int string)) "result" (Ok 42) actual
 ```
 
-### Testing Exceptions
+### Exceptions
 
 ```ocaml
 let test_raises () =
@@ -127,19 +128,19 @@ let test_raises () =
     (fun () -> Foo.parse "bad")
 ```
 
-## Initialization Order
+## Initialization order
 
-Always initialize in `test.ml` before `Alcotest.run`:
+Initialize in `test.ml`, before `Alcotest.run`, in this order:
 
-1. **RNG** - `Crypto_rng_unix.use_default ()` or `Mirage_crypto_rng_unix.use_default ()`
-2. **Logging** - `Logs.set_reporter` and `Logs.set_level`
-3. **Other global state** - Environment setup, temp directories
+1. **RNG**: `Crypto_rng_unix.use_default ()` or `Mirage_crypto_rng_unix.use_default ()`
+2. **Logging**: `Logs.set_reporter` and `Logs.set_level`
+3. **Other global state**: environment, temporary directories
 
-This ensures deterministic test ordering and proper side-effect sequencing.
+The tests and their side effects then run in the same order every time.
 
-## Test Logging
+## Logging
 
-Set up logging in tests using the standard `Logs` library:
+Use the `Logs` library:
 
 ```ocaml
 let () = Fmt_tty.setup_std_outputs ()
@@ -147,48 +148,49 @@ let () = Logs.set_reporter (Logs_fmt.reporter ())
 let () = Logs.set_level (Some Logs.Debug)
 ```
 
-**Default behaviour**: Logs at Debug level. Alcotest captures output to a file by default, so verbose logging doesn't clutter the terminal. Output is shown only when tests fail.
+Log at Debug level by default. Alcotest writes test output to a file and shows
+it only when a test fails, so the terminal stays clean and a failure already
+carries all the debug output, with no need to re-run.
 
-### Per-Source Overrides
-
-For per-source control, set levels after the reporter:
+Set per-source levels after the reporter:
 
 ```ocaml
 let () = Logs.Src.set_level Conpool.src (Some Logs.Debug)
 let () = Logs.Src.set_level Requests.src (Some Logs.Warning)
 ```
 
-### Why Default to Debug?
+## Rules
 
-1. **Alcotest captures output**: Verbose logs don't clutter terminal
-2. **Shown on failure**: When a test fails, you see all the debug info
-3. **No re-running needed**: Debug output is already captured
+1. **Unit tests first**, for each module and function.
+2. **One test module per module**: every module in `lib/` has one in `test/`.
+3. **Isolated tests**: a test depends on no other test and no external state.
+4. **Names say what a test checks**, not how.
+5. **The main runner includes every suite.**
+6. **A test runs in under ten seconds.** A package's suite, `dune test <dir>`
+   from a warm build, finishes in under ten seconds. A slower test is a defect
+   of the test or of the code under it. Find the cause in the build's own
+   trace, then fix it or file it; never leave it. Run `dune build <dir>` first,
+   since the build does not count towards the test's time, then
+   `timeout 10 dune test <dir>`. Exit 124 means the suite is over its bound.
 
-## Core Philosophy
+## Names
 
-1. **Unit Tests First**: Prioritize unit tests for individual modules and functions.
-2. **1:1 Test Coverage**: Every module in `lib/` should have a corresponding test module in `test/`.
-3. **Isolated Tests**: Each test should be independent and not rely on external state.
-4. **Clear Test Names**: Test names should describe what they test, not how.
-5. **Test Inclusion**: All test suites must be included in the main test runner.
-6. **A test runs in under ten seconds.** A package's suite, `dune test <dir>` from a warm build, finishes in under ten seconds; a slower test is a defect of the test or of the code under it, found from the build's own trace, and is fixed or filed, never left. Check it with `dune build <dir>` first (the build is not the test's time), then `timeout 10 dune test <dir>`: exit 124 means the suite is over its bound.
+A suite name is one lowercase word, such as `"users"`, `"commands"` or
+`"process"`. A test case name is short and lowercase with underscores, such as
+`"basic"`, `"empty_input"` or `"parse_error"`.
 
-## Naming Conventions
+## What to test
 
-- **Test suite names**: lowercase, single words (e.g., `"users"`, `"commands"`, `"process"`)
-- **Test case names**: lowercase with underscores, concise but descriptive (e.g., `"basic"`, `"empty_input"`, `"parse_error"`)
+Test every public function in the `.mli` files, with its success, error and
+edge cases.
 
-## Writing Good Tests
-
-**Function Coverage**: Test all public functions exposed in `.mli` files, including success, error, and edge cases.
-
-**Test Data**: Use helper functions to create test data:
+Build test data with helper functions:
 
 ```ocaml
 let make_user ?(name = "test") ?(id = 1) () = User.v ~name ~id
 ```
 
-**Property-Based Testing**: For complex logic, consider property-based testing with QCheck:
+For complex logic, add property-based tests with QCheck:
 
 ```ocaml
 let test_roundtrip =
@@ -198,13 +200,13 @@ let test_roundtrip =
     (fun s -> Codec.decode (Codec.encode s) = s)
 ```
 
-## End-to-End Testing with Cram
+## End-to-end tests with Cram
 
-Cram tests verify CLI executable behavior.
+Cram tests check the behaviour of a CLI executable.
 
-**Use Cram Directories**: Every Cram test should be a directory ending in `.t` (e.g., `my_feature.t/`).
-
-**Create Actual Test Files**: Avoid embedding code within `run.t` using heredocs. Create real source files within the test directory.
+- Make every Cram test a directory ending in `.t`, such as `my_feature.t/`.
+- Put real source files in that directory. Do not embed code in `run.t` with
+  heredocs.
 
 ```
 test/
@@ -214,7 +216,7 @@ test/
     └── expected.json   # Expected output
 ```
 
-## Running Tests
+## Running tests
 
 ```bash
 # Run all tests
