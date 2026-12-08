@@ -5,23 +5,23 @@ description: "Security hardening for OCaml libraries through systematic vulnerab
 
 # OCaml Security Audit
 
-Systematic security hardening through vulnerability research, defensive coding, and comprehensive testing.
+Harden a library by researching known vulnerabilities, coding defensively and testing.
 
-## Core Philosophy
+## Rules
 
-1. **Study the attacks first**: Research CVEs in equivalent C/Rust/Go/Python libraries before writing tests
-2. **Assume hostile input**: Every parser, decoder, and protocol handler receives adversarial data
-3. **Fail explicitly**: Reject malformed input early with clear errors, never silently corrupt
-4. **Test the boundaries**: Edge cases at min/max values, empty input, and overflow points
-5. **Defense in depth**: Multiple validation layers, even when one seems sufficient
+1. **Study the attacks first.** Research CVEs in equivalent C/Rust/Go/Python libraries before writing tests.
+2. **Assume hostile input.** Every parser, decoder and protocol handler receives adversarial data.
+3. **Fail explicitly.** Reject malformed input early with a clear error; never corrupt data silently.
+4. **Test the boundaries.** Try min/max values, empty input and overflow points.
+5. **Validate in several layers**, even when one seems enough.
 
 ## Workflow
 
 ### Phase 1: CVE Research
 
-Before writing any tests, research known vulnerabilities in equivalent implementations.
+Before writing tests, research known vulnerabilities in equivalent implementations.
 
-**1. Identify comparable libraries:**
+**1. Find comparable libraries:**
 
 ```
 OCaml library     → Research in
@@ -55,11 +55,11 @@ gh api graphql -f query='{ securityAdvisories(first:10, ecosystem:PIP, keyword:"
 curl "https://api.osv.dev/v1/query" -d '{"package": {"name": "pillow", "ecosystem": "PyPI"}}'
 ```
 
-**3. Document findings** - track CVEs and map to tests. See `references/vulnerability-classes.md`.
+**3. Record the findings**: list the CVEs and map each to a test. See `references/vulnerability-classes.md`.
 
 ### Phase 2: Vulnerability Classes
 
-For each vulnerability class, add targeted tests.
+Add tests for each vulnerability class.
 
 #### Integer Handling
 
@@ -129,9 +129,9 @@ let test_entity_expansion () =
 
 ### Phase 3: Fuzz Testing
 
-Add fuzz tests for all parsers and encoders. See the **fuzz** skill for patterns.
+Fuzz every parser and encoder. The **fuzz** skill has the patterns.
 
-**Priority targets:**
+**Targets, highest priority first:**
 1. Binary protocol parsers (highest risk)
 2. Text format parsers (JSON, XML, config files)
 3. Cryptographic operations
@@ -159,7 +159,7 @@ let test_roundtrip buf =
 
 ### Phase 4: CVE Regression Tests
 
-For each applicable CVE, write a targeted regression test.
+Write a regression test for each applicable CVE.
 
 ```ocaml
 (** CVE-2023-XXXX regression test.
@@ -177,7 +177,7 @@ let test_cve_2023_xxxx () =
 
 ## Defensive Coding Patterns
 
-### Validate Early, Fail Fast
+### Validate before parsing
 
 ```ocaml
 let decode buf =
@@ -197,9 +197,9 @@ let decode buf =
       parse_body buf length
 ```
 
-### Safe Integer Arithmetic (Hacker's Delight style)
+### Safe Integer Arithmetic (Hacker's Delight)
 
-Overflow detection without branches where possible, using bit manipulation.
+Detect overflow with bit operations, without branches where possible.
 
 ```ocaml
 (** Detect signed addition overflow (Hacker's Delight, 2-13).
@@ -308,7 +308,7 @@ let parse ?(limits = default_limits) input =
 
 ## Security Checklist
 
-Before releasing any parser, encoder, or protocol handler:
+Check before releasing a parser, encoder or protocol handler.
 
 ### Input Validation
 - [ ] Empty input rejected or handled correctly
@@ -342,6 +342,6 @@ Before releasing any parser, encoder, or protocol handler:
 
 ## References
 
-- `references/vulnerability-classes.md` - Detailed patterns for each vulnerability class
-- **fuzz** skill - Comprehensive fuzz testing patterns
-- **ocaml-testing** skill - Unit test organization
+- `references/vulnerability-classes.md`: patterns for each vulnerability class
+- **fuzz** skill: fuzz testing patterns
+- **testing** skill: unit test organization
