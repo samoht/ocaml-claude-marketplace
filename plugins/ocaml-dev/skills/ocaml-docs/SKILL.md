@@ -3,22 +3,22 @@ name: ocaml-docs
 description: "Fixing odoc documentation warnings and errors. Use when running dune build @doc, resolving reference syntax issues, cross-package references, ambiguous references, hidden fields, or @raise tags in OCaml documentation."
 ---
 
-# OCaml Documentation (odoc) Skill
+# OCaml documentation (odoc)
 
-## When to Use
+## When to use
 
-Use this skill when fixing odoc documentation warnings, typically from `dune build @doc`.
+Use this skill to fix odoc warnings, usually from `dune build @doc`.
 
-This skill covers odoc mechanics only. Load the `doc-style` skill as well
-whenever you write or reword the prose of a doc comment.
+It covers odoc mechanics only. Load the `doc-style` skill as well whenever you
+write or reword the prose of a doc comment.
 
-**Prerequisites:** This skill covers odoc v3 syntax which is not yet in released versions of dune or odoc. You need:
-- dune pinned to https://github.com/jonludlam/dune/tree/odoc-v3-rules-3.21
-- odoc pinned to https://github.com/jonludlam/odoc/tree/staging
+**Prerequisites:** this skill covers odoc v3 syntax, which no released dune or odoc has yet. Pin:
+- dune to https://github.com/jonludlam/dune/tree/odoc-v3-rules-3.21
+- odoc to https://github.com/jonludlam/odoc/tree/staging
 
-## Reference Syntax
+## Reference syntax
 
-Use path-based disambiguation `{!Path.To.kind-Name}` rather than `{!kind:Path.To.Name}`:
+Disambiguate in the path, `{!Path.To.kind-Name}`, not with `{!kind:Path.To.Name}`:
 
 ```ocaml
 (* Correct *)
@@ -31,9 +31,9 @@ Use path-based disambiguation `{!Path.To.kind-Name}` rather than `{!kind:Path.To
 {!constructor:Proto.Incoming.t.Message}
 ```
 
-This allows disambiguation at any position in the path.
+The path form can disambiguate at any position in the path.
 
-## Reference Kinds
+## Reference kinds
 
 - `module-` for modules
 - `type-` for types
@@ -43,7 +43,7 @@ This allows disambiguation at any position in the path.
 - `field-` for record fields
 - `module-type-` for module types
 
-## Cross-Package References
+## Cross-package references
 
 When odoc cannot resolve a reference to another package, add a documentation dependency in `dune-project`:
 
@@ -54,42 +54,42 @@ When odoc cannot resolve a reference to another package, add a documentation dep
  (documentation (depends other-package)))
 ```
 
-Do NOT convert doc references `{!Foo}` to code markup `[Foo]` - this loses the hyperlink.
+Do NOT turn a doc reference `{!Foo}` into code markup `[Foo]`: that loses the hyperlink.
 
-## Cross-Library References (Same Package)
+## Cross-library references (same package)
 
-When referencing modules from another library in the same package, use the full path through re-exported modules.
+To reference a module of another library in the same package, use the full path through the re-exported modules.
 
-Example: If `claude.mli` has `module Proto = Proto`, reference proto modules as `{!Proto.Incoming}` not `{!Incoming}`.
+If `claude.mli` has `module Proto = Proto`, write `{!Proto.Incoming}` and never `{!Incoming}`.
 
-## Missing Module Exports
+## Missing module exports
 
 If odoc reports "Couldn't find X" where X is the last path component:
 
-1. Check if the module is re-exported in the parent module's `.mli`
-2. Add `module X = X` to the parent's `.mli` if missing
+1. Check whether the parent module's `.mli` re-exports the module.
+2. If not, add `module X = X` to the parent's `.mli`.
 
-## Ambiguous References
+## Ambiguous references
 
-When odoc warns about ambiguity (e.g., both an exception and module named `Error`):
+When odoc reports an ambiguity (e.g., an exception and a module both named `Error`):
 
 ```ocaml
 {!Jsont.exception-Error}  (* for the exception *)
 {!Jsont.module-Error}     (* for the module *)
 ```
 
-## @raise Tags
+## @raise tags
 
-For `@raise` documentation tags, use the exception path with disambiguation:
+In a `@raise` tag, use the disambiguated exception path:
 
 ```ocaml
 @raise Jsont.exception-Error
 @raise Tomlt.Toml.Error.exception-Error
 ```
 
-## Escaping @ Symbols
+## Escaping @
 
-The `@` character is interpreted as a tag marker in odoc. When you need a literal `@` in documentation text (e.g., describing @-mentions), escape it with a backslash:
+odoc reads `@` as a tag marker. Escape a literal `@` in text (e.g., for @-mentions) with a backslash:
 
 ```ocaml
 (* Correct - escaped @ *)
@@ -101,22 +101,22 @@ The `@` character is interpreted as a tag marker in odoc. When you need a litera
 (** Mentioned via @all *)
 ```
 
-## Hidden Fields Warning
+## Hidden fields warning
 
-When odoc warns about "Hidden fields in type 'Foo.Bar.t': field_name", it means a record field uses a type that odoc can't resolve in the documentation.
+"Hidden fields in type 'Foo.Bar.t': field_name" means a record field has a type that odoc cannot resolve in the documentation.
 
 **Diagnosis:**
-1. Find the field definition in the `.mli` file
-2. Identify what type the field uses (e.g., `uri : Uri.t`)
-3. Check if that type's module is re-exported in the wrapper `.mli`
+1. Find the field definition in the `.mli` file.
+2. Find the field's type (e.g., `uri : Uri.t`).
+3. Check whether the wrapper `.mli` re-exports that type's module.
 
-**Fix Option 1:** Re-export the module in the wrapper `.mli`:
+**Fix 1:** re-export the module in the wrapper `.mli`:
 ```ocaml
 (** RFC 3986 URI parsing *)
 module Uri = Uri
 ```
 
-**Fix Option 2:** If you only want to expose the type (not the whole module), use `@canonical`:
+**Fix 2:** to expose the type alone, use `@canonical`:
 
 1. Add a type alias in the wrapper `.mli`:
    ```ocaml
@@ -130,9 +130,9 @@ module Uri = Uri
    (** A URI. @canonical Requests.uri *)
    ```
 
-This tells odoc to link `Uri.t` to `Requests.uri` in the generated documentation.
+odoc then links `Uri.t` to `Requests.uri` in the generated documentation.
 
-## Interpreting Error Messages
+## Error messages
 
 | Error Pattern | Meaning | Fix |
 |--------------|---------|-----|
@@ -143,6 +143,6 @@ This tells odoc to link `Uri.t` to `Requests.uri` in the generated documentation
 
 ## Debugging
 
-1. Run `dune clean` before `dune build @doc` to ensure fresh builds
-2. Check the library's `.mli` file to see what modules are exported
-3. For cross-library refs, trace the module path through re-exports
+1. Run `dune clean` before `dune build @doc`, so the build starts fresh.
+2. Read the library's `.mli` to see which modules it exports.
+3. For a cross-library reference, follow the module path through the re-exports.
