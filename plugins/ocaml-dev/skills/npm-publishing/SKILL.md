@@ -3,28 +3,26 @@ name: npm-publishing
 description: Publishing OCaml to npm via js_of_ocaml and wasm_of_ocaml. Use when discussing browser targets, JavaScript compilation, WASM output, npm packages, or the two-branch workflow.
 ---
 
-# OCaml to NPM Publishing
+# Publishing OCaml to npm
 
-## When to Use This Skill
+## When to use
 
-Invoke this skill when:
-- Setting up npm publishing for OCaml projects
-- Configuring js_of_ocaml or wasm_of_ocaml
-- Discussing browser targets for OCaml
-- Creating the npm branch workflow
+Use this skill to publish an OCaml project to npm or to create its npm branch.
+It also covers js_of_ocaml and wasm_of_ocaml configuration, and browser targets
+for OCaml.
 
-## Branch Structure
+## Two branches
 
 ```
 main branch     - OCaml source code, dune build files, opam packages
 npm branch      - Built JavaScript/WASM assets, package.json, README for npm
 ```
 
-The `npm` branch is an orphan branch with no shared history.
+The `npm` branch is an orphan branch: it shares no history with `main`.
 
-## Dune Build Rules
+## Dune rules
 
-### Library with Browser Bindings
+### Library with browser bindings
 
 In `lib/js/dune`:
 
@@ -67,7 +65,7 @@ In `lib/js/dune`:
   (glob_files_rec (mylib_js_main.bc.wasm.assets/* with_prefix mylib_js_main.bc.wasm.assets))))
 ```
 
-### dune-project Package
+### dune-project package
 
 ```dune
 (package
@@ -82,7 +80,7 @@ In `lib/js/dune`:
   (brr (>= 0.0.6))))
 ```
 
-## Creating the NPM Branch
+## Creating the npm branch
 
 ```bash
 # Create orphan branch
@@ -96,11 +94,10 @@ git commit -m "Initial npm package setup"
 git checkout main
 ```
 
-## NPM Branch Files
+## Files on the npm branch
 
-See `templates/` for:
-- `package.json.template`
-- `release.sh.template`
+The templates are `templates/package.json.template` and
+`templates/release.sh.template`.
 
 ### package.json
 
@@ -125,29 +122,28 @@ See `templates/` for:
 }
 ```
 
-Key points:
-- Use `"browser"` not `"main"` (js_of_ocaml is browser-only)
-- Point repository URL to `#npm` branch
-- Include WASM assets directory
+- Use `"browser"`, not `"main"`: js_of_ocaml output runs only in a browser.
+- Point the repository URL at the `#npm` branch.
+- Include the WASM assets directory.
 
 ### release.sh
 
-Script to copy built assets from main branch to npm branch.
+`release.sh` copies the built assets from the main branch to the npm branch.
 
-## Workflow Summary
+## Release steps
 
-1. Develop on `main` branch (OCaml source)
-2. Build: `dune build @install`
-3. Switch to `npm` branch
-4. Run `./release.sh` to copy built assets
-5. Update version in `package.json`
-6. Commit and `npm publish`
+1. Develop on the `main` branch (OCaml source).
+2. Build: `dune build @install`.
+3. Switch to the `npm` branch.
+4. Run `./release.sh` to copy the built assets.
+5. Update the version in `package.json`.
+6. Commit and run `npm publish`.
 
 ## README for npm
 
-Focus on browser usage:
-1. Clear browser-only notice
-2. Installation via npm
-3. Browser usage with `<script>` tags
-4. Both JS and WASM examples
-5. Browser compatibility requirements
+The npm README is about browser use. It has, in order:
+1. a notice that the package runs only in a browser;
+2. installation with npm;
+3. browser usage with `<script>` tags;
+4. a JS example and a WASM example;
+5. the browser requirements.
