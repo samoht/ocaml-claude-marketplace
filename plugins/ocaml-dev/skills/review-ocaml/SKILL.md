@@ -3,14 +3,13 @@ name: review-ocaml
 description: "Two-phase review of an OCaml project. Use when the user asks to review an OCaml codebase, audit its module interfaces, restructure or redocument .mli files, or hunt for redundancy, dead code and optimisation opportunities across implementations. Phase one reads only dune and .mli files to judge the public interfaces; phase two dispatches a subagent per module to review the implementation."
 ---
 
-# OCaml Project Review
+# OCaml project review
 
-A review in two phases. The interfaces are judged first, on their own, as a
-user of the library sees them. Only then are the implementations read, one
-module at a time, by a dedicated subagent each.
+Judge the interfaces first, on their own, as a user of the library sees them.
+Then read the implementations, one module per subagent.
 
-Never merge the phases. Reading an implementation before judging its interface
-is how a bad interface gets rationalised.
+Never merge the phases. A reviewer who reads an implementation before judging
+its interface excuses a bad interface.
 
 ## Phase 1: Interfaces
 
@@ -42,15 +41,15 @@ State the map back as a short dependency listing before reviewing anything.
 
 ### Judge each interface
 
-For every `.mli`, check the following.
+For every `.mli`, check:
 
 **Shape**
 - Does the module do one thing? A module that would need two synopsis
   sentences is two modules.
 - Is there a central `type t`, and is it abstract? Exposed records that carry
   invariants are a finding.
-- Are the values ordered sensibly, with constructors first, then accessors,
-  then predicates and comparisons, then converters and printers?
+- Do constructors come first, then accessors, then predicates and
+  comparisons, then converters and printers?
 - Are `pp`, `equal` and `compare` present where the type warrants them?
 - Are the generic names gone? `Util`, `Helpers`, `Common` and `Misc` are
   findings.
@@ -67,28 +66,28 @@ For every `.mli`, check the following.
   should not have to depend on.
 
 **Documentation**
-- Judge every doc comment against the `doc-style` skill. That skill is the
-  standard, so load it before reviewing prose.
+- Judge every doc comment against the `doc-style` skill, the standard. Load
+  it before reviewing prose.
 - Missing synopsis, missing value docs, `[f x y] is` violations, colons and
   em dashes, prose about implementation, banned words.
 
 ### Deliverable
 
-Produce an interface report with, in order:
+Write an interface report with, in order:
 
 1. The library and module map.
 2. Findings, grouped by module, each as `file:line` plus one sentence.
-3. A restructuring plan, if one is warranted. Say which modules split, merge,
-   move library, or gain an `.mli`, and what the API break costs.
-4. A redocumentation plan, if one is warranted. List the files whose
-   documentation is to be rewritten under `doc-style`.
+3. A restructuring plan, if needed. Say which modules split, merge, move
+   library, or gain an `.mli`, and what the API break costs.
+4. A redocumentation plan, if needed. List the files whose documentation is
+   to be rewritten under `doc-style`.
 
 Present this and **stop**. Restructuring is the user's call. Do not edit an
 interface, and do not start Phase 2, until the user has responded.
 
 ## Phase 2: Implementations
 
-Once the user has accepted or amended the plan, review the implementations.
+Start once the user has accepted or amended the plan.
 
 ### Dispatch
 
@@ -100,9 +99,8 @@ Launch subagents in parallel, in a single message, up to six at a time. Wait
 for a batch to return before launching the next.
 
 Give each subagent the module's `.ml`, its `.mli`, and the Phase 1 findings
-for that module. Use this prompt. The comment rules are spelled out in it
-rather than delegated, because a subagent may not have this plugin's skills
-available.
+for that module. Use this prompt. It spells out the comment rules because a
+subagent may not have this plugin's skills.
 
 ```
 Review the implementation of <module> in <path>.ml against its interface in
