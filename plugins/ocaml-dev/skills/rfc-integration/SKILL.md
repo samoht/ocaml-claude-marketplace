@@ -3,65 +3,53 @@ name: rfc-integration
 description: Working with IETF RFCs in OCaml projects. Use when mentioning RFC numbers, implementing internet standards, adding specification documentation, or discussing protocol compliance.
 ---
 
-# RFC Integration for OCaml Projects
+# RFCs in OCaml projects
 
-## When to Use This Skill
+## When to use
 
-Invoke this skill when:
-- User mentions implementing an RFC
-- Adding RFC citations to documentation
-- Fetching RFC specifications
-- Validating code against RFC requirements
-- Discussing internet protocol standards
+Use this skill when the user implements an RFC or discusses internet protocol
+standards. Use it also to fetch or cite an RFC, and to check code against an
+RFC's requirements.
 
-## RFC Fetching and Storage
+## Fetching and storing RFCs
 
-### Fetching RFCs
-
-Always fetch RFCs in **plain text format** from:
+Always fetch an RFC as **plain text**, with the `.txt` extension, never `.html`:
 ```
 https://datatracker.ietf.org/doc/html/rfcXXXX.txt
 ```
 
-**Important**: Use `.txt` extension, not `.html`.
-
-### Storage Location
-
-Save RFC files to `spec/` directory in project root:
+Save it under `spec/` at the project root, and create `spec/` if it is missing:
 ```
 spec/rfc6265.txt
 spec/rfc3492.txt
 ```
 
-Create `spec/` directory if it doesn't exist.
+## Citing an RFC in ocamldoc
 
-## OCamldoc RFC Citation Format
-
-### Basic RFC Link
+A link to the RFC:
 
 ```ocaml
 {{:https://datatracker.ietf.org/doc/html/rfcXXXX}RFC XXXX}
 ```
 
-### Section-Specific Links
+A link to one section:
 
 ```ocaml
 {{:https://datatracker.ietf.org/doc/html/rfcXXXX#section-N.M}RFC XXXX Section N.M}
 ```
 
-### Common Section References
+Anchors:
 
-- `#section-N` - Main numbered section
-- `#section-N.M` - Subsection
-- `#appendix-X` - Appendix (A, B, C, etc.)
+- `#section-N`: numbered section
+- `#section-N.M`: subsection
+- `#appendix-X`: appendix (A, B, C, etc.)
 
-## Documentation Patterns
+## Examples
 
-Citations are the one case where a doc comment carries a reference rather than
-behaviour. Everything else follows the `doc-style` skill, which you should load
-before writing the prose around a citation.
+A citation is the one place where a doc comment carries a reference instead of
+behaviour. The prose around it follows the `doc-style` skill: load it first.
 
-### Module-Level Documentation
+### Module
 
 ```ocaml
 (** Punycode encoding for internationalised domain names.
@@ -76,7 +64,7 @@ before writing the prose around a citation.
     {- {{:https://datatracker.ietf.org/doc/html/rfc5891}RFC 5891} - IDNA}} *)
 ```
 
-### Function-Level Documentation
+### Function
 
 ```ocaml
 val adapt : delta:int -> numpoints:int -> firsttime:bool -> int
@@ -86,7 +74,7 @@ val adapt : delta:int -> numpoints:int -> firsttime:bool -> int
     {{:https://datatracker.ietf.org/doc/html/rfc3492#section-6.1}RFC 3492 Section 6.1}. *)
 ```
 
-### Type-Level Documentation
+### Type
 
 ```ocaml
 type error =
@@ -100,7 +88,7 @@ type error =
           RFC 3492 Section 5}. *)
 ```
 
-### Constants and Parameters
+### Constant or parameter
 
 ```ocaml
 val base : int
@@ -109,62 +97,51 @@ val base : int
     RFC 3492 Section 5}. *)
 ```
 
-## Reading and Parsing RFCs
+### An RFC that obsoletes another
 
-### RFC Structure
-
-1. **Header**: RFC number, title, authors, date
-2. **Table of Contents**: Section numbers and titles
-3. **Abstract**: Brief summary
-4. **Main Body**: Numbered sections
-5. **Appendices**: Lettered sections
-6. **References**: Citations to other documents
-
-### Key Sections to Extract
-
-- **Introduction** - Background and motivation
-- **Terminology** - Key terms (MUST, SHOULD, MAY)
-- **Algorithm** - Core specification
-- **Security Considerations** - Security implications
-
-## Validation Workflow
-
-1. Read the RFC from `spec/` directory
-2. Extract key requirements (MUST, SHOULD, MAY)
-3. Read implementation code
-4. Check each requirement is implemented
-5. Verify error handling matches RFC
-6. Report gaps or inconsistencies
-
-## Best Practices
-
-### DO
-
-- Always fetch and save RFC text files to `spec/`
-- Use section-specific links when possible
-- Link error types to their RFC requirements
-- Document RFC parameters and constants
-- Keep citations consistent across related functions
-
-### DON'T
-
-- Link to HTML versions of RFCs
-- Assume RFC sections without checking
-- Omit section numbers in citations
-- Duplicate RFC text verbatim (summarize instead)
-
-## Handling RFC Updates
-
-When an RFC obsoletes another:
 ```ocaml
 (** Implements {{:https://datatracker.ietf.org/doc/html/rfc6265}RFC 6265}
     which obsoletes {{:https://datatracker.ietf.org/doc/html/rfc2965}RFC 2965}. *)
 ```
 
-## Multiple RFC References
+### Several RFCs
 
 ```ocaml
 (** IDNA-compatible encoding combining
     {{:https://datatracker.ietf.org/doc/html/rfc5891}RFC 5891} (IDNA Protocol)
     with {{:https://datatracker.ietf.org/doc/html/rfc3492}RFC 3492} (Punycode). *)
 ```
+
+## Reading an RFC
+
+An RFC opens with a header (number, title, authors, date), a table of contents
+and an abstract. Numbered sections follow, then lettered appendices and the
+references.
+
+Extract four sections. The Introduction gives the background. The Terminology
+defines MUST, SHOULD and MAY. The algorithm section is the specification
+itself. The Security Considerations give the security implications.
+
+## Checking code against an RFC
+
+1. Read the RFC from `spec/`.
+2. List its requirements (MUST, SHOULD, MAY).
+3. Read the implementation.
+4. Check that each requirement is implemented.
+5. Check that error handling matches the RFC.
+6. Report each gap or inconsistency.
+
+## Rules
+
+Do:
+- fetch every RFC as text and save it to `spec/`;
+- link to the section, not only the RFC, where you can;
+- link each error type to the RFC requirement it enforces;
+- document the RFC's parameters and constants;
+- cite the same way across related functions.
+
+Do not:
+- link to the HTML version of an RFC;
+- cite a section without checking it in the text;
+- leave out section numbers;
+- copy RFC text verbatim; summarise it.
