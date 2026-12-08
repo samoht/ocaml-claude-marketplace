@@ -1,23 +1,23 @@
 ---
 name: ocaml
-description: "OCaml development guidance for building robust, type-safe applications. Use when Claude needs to: (1) Write OCaml code following modern best practices, (2) Design module interfaces (.mli files), (3) Handle errors with result types, (4) Work with dune build system, (5) Use common OCaml libraries (eio, fmt, logs, cmdliner, yojson, cohttp-eio), or any other OCaml development tasks"
+description: "OCaml development guidance for building type-safe applications. Use when Claude needs to: (1) Write OCaml code following modern best practices, (2) Design module interfaces (.mli files), (3) Handle errors with result types, (4) Work with dune build system, (5) Use common OCaml libraries (eio, fmt, logs, cmdliner, yojson, cohttp-eio), or any other OCaml development tasks"
 ---
 
-# OCaml Development
+# OCaml development
 
-## Core Philosophy
+## Principles
 
-1. **Interface-First Design**: Design the `.mli` file first. A clean interface matters more than clever implementation.
-2. **Modularity**: Build small, focused modules that do one thing well. Compose them for larger systems.
-3. **Simplicity (KISS)**: Prioritize clarity over conciseness. Avoid obscure constructs.
-4. **Explicitness**: Make control flow and error handling explicit. Avoid exceptions for recoverable errors.
-5. **NEVER use Obj.magic**: It breaks type safety. There is always a better solution.
+1. **Interface first**: write the `.mli` first. A clean interface matters more than a clever implementation.
+2. **Small modules**: each module does one thing. Compose them into larger systems.
+3. **Simplicity (KISS, keep it simple)**: prefer clarity to concision. Avoid obscure constructs.
+4. **Explicitness**: make control flow and error handling explicit. Do not use exceptions for recoverable errors.
+5. **NEVER use Obj.magic**: it breaks type safety, and there is always another way.
 
-## Build System and Tooling
+## Build and tools
 
-- **Build**: Use `dune` exclusively
-- **Formatting**: Run `dune fmt` before committing (uses ocamlformat)
-- **Common Libraries**:
+- **Build**: `dune` only.
+- **Formatting**: run `dune fmt` (ocamlformat) before committing.
+- **Libraries**:
   - Concurrency: `eio`
   - Structured output: `fmt`
   - Logging: `logs`
@@ -25,17 +25,16 @@ description: "OCaml development guidance for building robust, type-safe applicat
   - JSON: `jsont`
   - HTTP: `cohttp-eio`
 
-## Module Interface Design
+## Module interfaces
 
-### Documentation Pattern
+### Doc comments
 
-Write ocamldoc in the voice of a POSIX manual page. Full sentences, no
-extraneous detail, no colons or em dashes joining clauses, and nothing about
-the implementation. Load the `doc-style` skill before writing or changing any
-comment. It is the full standard and this section is only its summary.
+Write ocamldoc in the voice of a POSIX manual page. Use full sentences and no
+extra detail. Never join clauses with colons or em dashes, and say nothing
+about the implementation. Load the `doc-style` skill before writing or changing any
+comment. It is the full standard; this section summarises it.
 
-Every `.mli` file starts with a synopsis, then a blank line, then the
-description.
+Every `.mli` file starts with a synopsis, a blank line, then the description.
 
 ```ocaml
 (** User accounts and profiles.
@@ -44,9 +43,9 @@ description.
     stable for the lifetime of the account. *)
 ```
 
-### Function Documentation
+### Functions
 
-Open with the function applied to its arguments, followed by `is`:
+Open with the function applied to its arguments, then `is`:
 
 ```ocaml
 val is_bot : t -> bool
@@ -57,14 +56,14 @@ val find : id -> t -> user option
     no such user. *)
 ```
 
-Reserve an active verb for functions that exist for their effect:
+Use an active verb only for a function called for its effect:
 
 ```ocaml
 val flush : out_channel -> unit
 (** [flush oc] writes the buffered bytes of [oc] to its underlying file. *)
 ```
 
-For types, describe what the values represent, never their representation:
+For a type, say what its values represent, never how they are represented:
 
 ```ocaml
 type id = string
@@ -72,16 +71,16 @@ type id = string
     and stable across renames. *)
 ```
 
-### Implementation Comments
+### Implementation comments
 
-Implementations carry no comments where the code says it already. Write one
-only for a spec citation, a non-local invariant, a deliberate workaround, or a
-justification for an unsafe operation. Documentation lives in the `.mli`, so
-an `.ml` with an `.mli` has no `(** ... *)` comments at all.
+Do not comment what the code already says. Write a comment only for a spec
+citation, a non-local invariant, a deliberate workaround, or the reason an
+unsafe operation is safe. Documentation lives in the `.mli`, so an `.ml` with
+an `.mli` has no `(** ... *)` comments.
 
-### Standard Interface for Data Types
+### Standard functions for a data type
 
-For modules with a central type `t`, provide these functions where applicable:
+A module with a central type `t` provides these where they apply:
 
 | Function | Purpose |
 |----------|---------|
@@ -94,17 +93,19 @@ For modules with a central type `t`, provide these functions where applicable:
 | `val to_json : t -> Yojson.Safe.t` | Serialize to JSON |
 | `val validate : t -> (t, string) result` | Validate data integrity |
 
-### Abstract Types
+### Abstract types
 
-Keep types abstract (`type t`) when possible. Expose smart constructors and accessors instead of record fields to maintain invariants.
+Keep types abstract (`type t`) where you can. Expose smart constructors and
+accessors, not record fields, so invariants hold.
 
-## Error Handling
+## Errors
 
-Use `result` type for recoverable errors. Reserve exceptions for programming errors (e.g., `Invalid_argument`).
+Use the `result` type for recoverable errors. Keep exceptions for programming
+errors (e.g., `Invalid_argument`).
 
-### Central Error Type
+### One error type
 
-Define a comprehensive error type in `lib/error.ml`:
+Define the error type in `lib/error.ml`:
 
 ```ocaml
 (* In lib/error.mli *)
@@ -118,7 +119,7 @@ type t = [
 val pp : t Fmt.t
 ```
 
-### Error Helper Pattern
+### Error helpers
 
 ```ocaml
 let err_api code fields = Error (`Api (code, fields))
@@ -133,8 +134,8 @@ let find_user_id json =
 
 ### Rules
 
-- **Never** use `try ... with _ -> ...`. Match specific exceptions.
-- For unrecoverable startup errors, use `Fmt.failwith`:
+- **Never** write `try ... with _ -> ...`. Match specific exceptions.
+- For an unrecoverable startup error, use `Fmt.failwith`:
 
 ```ocaml
 let tls_config =
@@ -143,25 +144,25 @@ let tls_config =
   | Error (`Msg msg) -> Fmt.failwith "Failed to create TLS config: %s" msg
 ```
 
-## Function Design
+## Functions
 
-- **Keep functions small**: One function, one purpose. Decompose complex logic.
-- **Avoid deep nesting**: More than 2-3 levels of `match`/`if` signals need for refactoring.
-- **Prefer purity**: Isolate side-effects at edges (`bin/`, `lib/ui/`).
-- **Composition over abstraction**: Favor small concrete functions over deep abstractions.
-- **Data-oriented**: Operate on simple, immutable data structures.
-- **No premature generalization**: Solve the problem at hand, avoid unnecessary complexity.
+- **Small**: one function, one purpose. Split complex logic.
+- **Shallow**: more than 2-3 levels of `match`/`if` calls for a refactor.
+- **Pure where possible**: keep side-effects at the edges (`bin/`, `lib/ui/`).
+- **Concrete**: prefer small concrete functions to deep abstractions.
+- **Data first**: work on simple, immutable data structures.
+- **No premature generalization**: solve the problem at hand.
 
 ## Logging
 
-Use the `logs` library with per-module log sources:
+Use the `logs` library with one log source per module:
 
 ```ocaml
 let log_src = Logs.Src.create "project_name.module_name"
 module Log = (val Logs.src_log log_src : Logs.LOG)
 ```
 
-### Log Levels
+### Log levels
 
 | Level | Use Case |
 |-------|----------|
@@ -171,7 +172,7 @@ module Log = (val Logs.src_log log_src : Logs.LOG)
 | `Log.info` | Informational state messages |
 | `Log.debug` | Verbose debugging details |
 
-### Structured Logging
+### Structured logging
 
 ```ocaml
 Log.info (fun m ->
@@ -179,7 +180,7 @@ Log.info (fun m ->
       ~tags:(Logs.Tag.add "channel_id" channel_id Logs.Tag.empty))
 ```
 
-## Naming Conventions
+## Naming
 
 | Element | Convention | Example |
 |---------|------------|---------|
@@ -191,17 +192,17 @@ Log.info (fun m ->
 
 ### Labels
 
-Use labels only when they clarify meaning. Avoid `~f` and `~x`.
+Add a label only when it clarifies the argument. Avoid `~f` and `~x`.
 
-## CLI Applications
+## CLI applications
 
-For `bin/` applications using `cmdliner`:
+For `bin/` applications with `cmdliner`:
 
-- Place shared functionality (auth, logging setup) in `bin/common.ml`
-- Provide a shared `run` function that initializes the main loop and environment (e.g., Eio loop)
-- All commands should use this function for consistent environment
+- Put shared code (auth, logging setup) in `bin/common.ml`.
+- Provide one shared `run` function that sets up the main loop and environment (e.g., the Eio loop).
+- Every command calls it, so all commands get the same environment.
 
-## Commit Messages
+## Commit messages
 
 Follow [Conventional Commits](https://www.conventionalcommits.org/):
 
