@@ -3,18 +3,18 @@ name: code-style
 description: "OCaml coding style and refactoring patterns. Use when the user asks to tidy, clean up, refactor, or improve OCaml code, reviewing code quality, enforcing naming conventions, or reducing complexity."
 ---
 
-# OCaml Code Style
+# OCaml code style
 
-## Core Philosophy
+## Principles
 
-1. **Interface-First**: Design `.mli` first. Clean interface > clever implementation.
-2. **Modularity**: Small, focused modules. Compose for larger systems.
-3. **Simplicity (KISS)**: Clarity over conciseness. Avoid obscure constructs.
-4. **Explicitness**: Explicit control flow and error handling. No exceptions for recoverable errors.
-5. **Purity**: Prefer pure functions. Isolate side-effects at edges.
-6. **NEVER use Obj.magic**: Breaks type safety. Always a better solution.
+1. **Interface first**: design the `.mli` first. A clean interface matters more than a clever implementation.
+2. **Small modules**, each with one purpose. Build larger systems by composing them.
+3. **Simple code** (KISS, "keep it simple"): prefer clear to concise. Avoid obscure constructs.
+4. **Explicit control flow and error handling.** No exceptions for recoverable errors.
+5. **Prefer pure functions** and keep side effects at the edges.
+6. **NEVER use Obj.magic.** It breaks type safety, and there is always a better solution.
 
-## Naming Conventions
+## Names
 
 | Element | Convention | Example |
 |---------|------------|---------|
@@ -24,15 +24,14 @@ description: "OCaml coding style and refactoring patterns. Use when the user ask
 | Values | `snake_case` | `find_user`, `create_channel` |
 | Variants | `Snake_case` | `Waiting_for_input`, `Processing_data` |
 
-**Function naming**:
-- `find_*` returns `option` (may not exist)
-- `get_*` returns value directly (must exist)
+- `find_*` returns an `option`: the value may not exist.
+- `get_*` returns the value directly: it must exist.
 
-**Avoid**: Long names with many underscores (`get_user_profile_data_from_database_by_id`).
+Avoid long names with many underscores (`get_user_profile_data_from_database_by_id`).
 
-## Refactoring Patterns
+## Refactoring patterns
 
-### Option/Result Combinators
+### Option and Result combinators
 
 ```ocaml
 (* Before *)
@@ -42,9 +41,9 @@ match get_value () with Some x -> Some (x + 1) | None -> None
 Option.map (fun x -> x + 1) (get_value ())
 ```
 
-Prefer: `Option.map`, `Option.bind`, `Option.value`, `Result.map`, `Result.bind`
+Prefer `Option.map`, `Option.bind`, `Option.value`, `Result.map` and `Result.bind`.
 
-### Monadic Syntax (let*/let+)
+### Monadic syntax (let*/let+)
 
 ```ocaml
 (* Before - nested matches *)
@@ -59,7 +58,7 @@ let+ perms = fetch_perms user in
 (user, perms)
 ```
 
-### Pattern Matching Over Conditionals
+### Pattern matching over conditionals
 
 ```ocaml
 (* Before *)
@@ -72,13 +71,11 @@ match x with
 | _ -> "large"
 ```
 
-## Function Design
+## Functions
 
-**Keep functions small**: Under 50 lines. One purpose per function.
-
-**Avoid deep nesting**: Max 4 levels of `match`/`if`. Extract helpers.
-
-**High complexity signal**: Many branches = split into focused helpers.
+- **Under 50 lines**, with one purpose.
+- **At most 4 levels** of nested `match` or `if`. Extract helpers beyond that.
+- **Many branches** mean the function should be split into focused helpers.
 
 ```ocaml
 (* Bad - high complexity *)
@@ -90,11 +87,11 @@ let all_positive x y z = x > 0 && y > 0 && z > 0
 let check x y z = if not (all_positive x y z) then "invalid" else ...
 ```
 
-## Error Handling
+## Errors
 
-**Use `result` for recoverable errors**. Exceptions only for programming errors.
+**Use `result` for recoverable errors.** Raise exceptions only for programming errors.
 
-**Never catch-all**:
+**Never catch every exception:**
 ```ocaml
 (* Bad *)
 try f () with _ -> default
@@ -103,9 +100,9 @@ try f () with _ -> default
 try f () with Failure _ -> default
 ```
 
-**Don't silence warnings**: Fix the issue, don't use `[@warning "-nn"]`.
+**Never silence a warning** with `[@warning "-nn"]`. Fix its cause.
 
-## Library Preferences
+## Libraries
 
 | Instead of | Use | Why |
 |------------|-----|-----|
@@ -113,9 +110,9 @@ try f () with Failure _ -> default
 | `Printf` | `Fmt` | Composable, type-safe |
 | `yojson` (manual) | `jsont` | Type-safe codecs |
 
-## Module Hygiene
+## Modules
 
-**Abstract types**: Keep `type t` abstract. Expose smart constructors.
+**Keep `type t` abstract** and expose constructors that check their input.
 
 ```ocaml
 (* Good - .mli *)
@@ -125,11 +122,11 @@ val name : t -> string
 val pp : t Fmt.t
 ```
 
-**Avoid generic names**: Not `Util`, `Helpers`. Use `String_ext`, `Json_codec`.
+**Name modules by what they hold**: `String_ext` or `Json_codec`, never `Util` or `Helpers`.
 
-## API Design
+## APIs
 
-**Avoid boolean blindness**:
+**Never pass bare booleans** whose meaning the call site cannot show:
 ```ocaml
 (* Bad *)
 let create_widget visible bordered = ...
@@ -140,17 +137,15 @@ type visibility = Visible | Hidden
 let create_widget ~visibility ~border = ...
 ```
 
-## Comments and Documentation
+## Comments and documentation
 
-Documentation is written in the voice of a POSIX manual page. Implementations
-carry no comments where the code speaks for itself. Load the `doc-style` skill
-before writing or rewording any comment. It is the full standard and the list
-below is only its summary.
-
-The short form:
+Write documentation in the voice of a POSIX manual page. Leave out
+implementation comments where the code speaks for itself. Load the `doc-style`
+skill before writing or rewording any comment. It is the full standard, and
+this section only summarises it.
 
 - A function's doc opens `[f x y] is ...`, on the line after the `val`.
-- Full sentences ending in a full stop. No fragments.
+- Write full sentences ending in a full stop, never fragments.
 - No colons or em dashes joining clauses. Use separate sentences.
 - Nothing about the implementation. Only what the caller can observe.
 - No `This function`, `Note that`, `simply`, `helper for`, `internally`.
@@ -171,15 +166,15 @@ val parse : string -> t
     [s]. *)
 ```
 
-## Red Flags
+## What to look for
 
-- Match that just rewraps: `Some v -> Some (f v) | None -> None`
-- Nested Result/Option matches → use let*/let+
-- Deep if/then/else → pattern matching
-- Missing `pp` function on types
-- Unlabeled boolean parameters
+- A match that only rewraps: `Some v -> Some (f v) | None -> None`
+- Nested Result or Option matches: use let*/let+
+- Deep if/then/else: use pattern matching
+- A type with no `pp` function
+- Unlabelled boolean parameters
 - `Obj.magic` anywhere
-- Doc comments that describe the implementation rather than the behaviour
+- Doc comments that describe the implementation instead of the behaviour
 - Comments inside an implementation that restate the code
 - A colon or em dash joining clauses in a doc comment
 - An exported value with no doc comment
